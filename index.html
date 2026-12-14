@@ -365,6 +365,7 @@ function blank(cat,date,p,mode){
   const T=today(),src=(mode==='plan'?occ(date):logsOn(date)).filter(isMeal);
   return {sub:p?p.sub||'':cat==='meal'?nextMeal(src):'러닝',time:p?p.time||'':date===T&&mode!=='plan'?nowHM():'',title:'',kcal:'',minutes:''};
 }
+function planSlot(date){const s=nextMeal(occ(date).filter(isMeal));if(s!=='간식')return [date,s];const d2=add(date,1),s2=nextMeal(occ(d2).filter(isMeal));return s2!=='간식'?[d2,s2]:[date,'간식']}
 function autoSub(){const f=st.f;if(f&&f.kind==='rec'&&f.subAuto&&f.cat==='meal')f.cur.sub=nextMeal((f.mode==='plan'?occ(f.date):logsOn(f.date)).filter(isMeal))}
 function openRec(cat,mode,date,opt){
   opt=opt||{};
@@ -374,15 +375,31 @@ function openRec(cat,mode,date,opt){
   if(f.editLog){const l=logById(f.editLog);f.mode='exec';f.date=l.date;f.planId=l.plan_id;f.cur={sub:l.sub||'',time:l.time||'',title:isMeal(l)?l.title:(l.title===l.sub?'':l.title),kcal:l.kcal==null?'':String(l.kcal),minutes:l.minutes==null?'':String(l.minutes)}}
   if(f.planId&&!f.editLog&&!f.x&&opt.differ){f.differ=true}
   if(f.x){f.cur=blank(cat,date,null,'exec');f.cur.sub=cat==='meal'?(plan(f.planId)||{}).sub||'간식':'근력'}
-  go('rec');
+  if(f.cat==='meal'&&f.mode==='plan'&&f.subAuto){const ps=planSlot(f.date);f.date=ps[0];f.cur.sub=ps[1]}
+  if(opt.replace){try{history.replaceState({v:'rec'},'')}catch(e){}st.view='rec';st.sheet=null;render();window.scrollTo(0,0)}else go('rec');
 }
 function chipsFor(f){
   const meal=f.cat==='meal',list=meal?MEALS:MOVES;
   return `<fieldset style="border:0;margin:0;padding:0;min-width:0"><legend class="sub" style="padding:0;margin-bottom:8px;font-weight:500">${meal?'끼니':'종류'}</legend><div class="chips" style="grid-template-columns:repeat(${meal?4:3},minmax(0,1fr))">${list.map(s=>`<button type="button" class="chip ${meal?'cm':'cw'}" data-a="fSub" data-v="${s}" aria-pressed="${f.cur.sub===s}" style="font-size:${s.length>4?13:14}px">${s}</button>`).join('')}</div></fieldset>`;
 }
+function mealHere(f){
+  if(f.cat!=='meal'||f.editLog||f.editPlan||f.idx!=null)return '';
+  const s=f.cur.sub;if(!s)return '';
+  if(f.mode==='plan'){
+    const ps=occ(f.date).filter(p=>isMeal(p)&&p.sub===s);
+    if(!ps.length)return `<p class="note" style="margin-top:-6px">${md(f.date)} ${s} 계획은 아직 없어요.</p>`;
+    return `<div class="col" style="margin-top:-4px"><span class="sub" style="font-weight:500">이미 세운 ${s} 계획</span>${ps.map(p=>`<div class="pl"><b>계획</b><span class="grow">${esc(text(p))}</span><span class="kc">${p.kcal!=null?num(p.kcal)+' kcal':''}</span><button type="button" class="ib" data-a="pEditIn" data-id="${p.id}" aria-label="${esc(text(p))} 계획 고치기">${IC.pen}</button></div>`).join('')}</div>`;
+  }
+  const L=logsOn(f.date),ls=L.filter(l=>isMeal(l)&&l.sub===s);
+  const pend=f.planId||f.items.length?[]:occ(f.date).filter(p=>isMeal(p)&&p.sub===s&&!L.some(l=>l.plan_id===p.id));
+  let h='';
+  if(ls.length)h+=`<div class="col" style="margin-top:-4px"><span class="sub" style="font-weight:500">이미 기록한 ${s}</span>${ls.map(l=>`<button type="button" class="dn" data-a="lEditIn" data-id="${l.id}" style="background:var(--foodS)" aria-label="${esc(text(l))} 기록 고치기">${IC.check('#8A5A00')}<span class="grow" style="font-weight:500">${esc(text(l))}</span><span class="kc">${l.kcal!=null?num(l.kcal)+' kcal':''}</span>${IC.pen}</button>`).join('')}</div>`;
+  h+=pend.map(planCard).join('');
+  return h||`<p class="note" style="margin-top:-6px">${s}에 기록한 것도, 세운 계획도 아직 없어요.</p>`;
+}
 function fields(f){
   const meal=f.cat==='meal',c=f.cur;
-  let h=chipsFor(f);
+  let h=chipsFor(f)+mealHere(f);
   if(meal)h+=`<div class="two"><label class="l">시간<input class="f" type="time" data-f="cur.time" value="${esc(c.time)}"></label><label class="l">섭취 칼로리 (추정)<input class="f" inputmode="numeric" data-f="cur.kcal" data-num="1" placeholder="kcal" value="${esc(c.kcal)}"></label></div>
 <label class="l">메뉴<input class="f" data-f="cur.title" maxlength="60" placeholder="예: 현미밥, 된장찌개" value="${esc(c.title)}"></label>${favs().length?`<div class="col"><span class="sub" style="font-weight:500">자주 먹는 메뉴</span><div class="qs">${favs().map(x=>`<button type="button" class="q" data-a="fFav" data-t="${esc(x.t)}" data-k="${x.k==null?'':x.k}">${esc(x.t)}${x.k!=null?` <span style="color:var(--mut)">${x.k}</span>`:''}</button>`).join('')}</div></div>`:''}`;
   else h+=`<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px"><label class="l">시작<input class="f" type="time" data-f="cur.time" value="${esc(c.time)}" style="padding:0 8px"></label><label class="l">운동 시간(분)<input class="f" inputmode="numeric" data-f="cur.minutes" data-num="1" value="${esc(c.minutes)}"></label><label class="l">소모 (추정)<input class="f" inputmode="numeric" data-f="cur.kcal" data-num="1" placeholder="kcal" value="${esc(c.kcal)}"></label></div>
@@ -410,7 +427,7 @@ function vRec(){
     return h;
   }
   const p=f.planId?plan(f.planId):null;
-  if(!p&&!f.items.length){
+  if(!p&&!f.items.length&&!meal){
     const pend=occ(f.date).filter(x=>x.category===f.cat&&!logsOn(f.date).some(l=>l.plan_id===x.id));
     pend.forEach(x=>{h+=planCard(x)});
   }else if(p&&!f.loaded&&!f.differ&&!f.x&&!f.items.length)h+=planCard(p);
@@ -600,6 +617,8 @@ const A={
   newRec:b=>{st.sheet=null;openRec(b.c,b.m,b.d||st.sel)},
   newEv:()=>{st.sheet=null;openEv(null)},
   evEdit:b=>openEv(b.id),
+  pEditIn:b=>{const p=plan(b.id);if(p)openRec(p.category,'plan',st.f.date,{editPlan:p.id,date:p.repeat_weekly?p.date:st.f.date,replace:true})},
+  lEditIn:b=>{const l=logById(b.id);if(l)openRec(l.category,'exec',l.date,{editLog:l.id,replace:true})},
   logEdit:b=>{const l=logById(b.id);if(l)openRec(l.category,'exec',l.date,{editLog:l.id})},
   exec:b=>{const p=plan(b.id);if(p)openRec(p.category,'exec',st.sel,{planId:p.id,x:!!b.x,differ:!b.x})},
   asPlan:b=>busy(async()=>{const p=plan(b.id);if(!p)return;await call('haru_save_log',{p:Object.assign(payload({date:st.sel,cat:p.category},fromPlan(p)),{plan_id:p.id,extra:false})});await reload();render();toast('기록했어요. 눌러서 고칠 수 있어요')}),
@@ -619,7 +638,7 @@ const A={
   perDel:b=>busy(async()=>{await call('haru_delete',{p_table:'periods',p_id:b.id});await reload();render();toast('지웠어요')}),
   cycToggle:()=>{store.set('haru_cyc',store.get('haru_cyc')==='off'?null:'off');render()},
   /* 기록 폼 */
-  fMode:b=>{const f=st.f;f.mode=b.v;f.items=[];f.loaded=false;f.differ=false;f.open=true;f.idx=null;if(b.v==='exec'&&f.date>today())f.date=today();f.cur=blank(f.cat,f.date,null,b.v);f.subAuto=true;render()},
+  fMode:b=>{const f=st.f;f.mode=b.v;f.items=[];f.loaded=false;f.differ=false;f.open=true;f.idx=null;if(b.v==='exec'&&f.date>today())f.date=today();f.cur=blank(f.cat,f.date,null,b.v);f.subAuto=true;if(b.v==='plan'&&f.cat==='meal'){const ps=planSlot(f.date);f.date=ps[0];f.cur.sub=ps[1]}render()},
   fSub:b=>{st.f.cur.sub=b.v;st.f.subAuto=false;render()},
   fDate:async b=>{st.f.date=b.d;await ensure(b.d,b.d);autoSub();render()},
   fWk:async b=>{st.f.date=add(st.f.date,+b.n);await ensure(monday(st.f.date),add(monday(st.f.date),6));autoSub();render()},
