@@ -114,6 +114,7 @@ nav.tab button[aria-current=page]{color:var(--ink);font-weight:600}
 <div id="toast" role="status" aria-live="polite"></div>
 <script>
 {
+const VER='2026-12-14.3';
 const SB='https://zvmfuvwtuxeytnjqxzmi.supabase.co';
 const KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inp2bWZ1dnd0dXhleXRuanF4em1pIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTcyMDMyNDcsImV4cCI6MjExMjc3OTI0N30.hLEiijk3CeG4MKlaUC9o2bEUFUyI7m--AquZrVkc2MY';
 const ERR={TITLE:'내용을 적어 주세요',NOT_FOUND:'이미 지워졌거나 찾을 수 없어요',BAD_TABLE:'잘못된 요청이에요'};
@@ -360,13 +361,14 @@ function vCycCard(d){
 
 /* ---------- 식단·운동 기록 ---------- */
 const MAIN=['아침','점심','저녁'];
+const planCov=d=>[...occ(d),...logsOn(d)].filter(isMeal);
 function nextMeal(list){let last=-1;list.forEach(x=>{const i=MAIN.indexOf(x.sub);if(i>last)last=i});return last<2?MAIN[last+1]:'간식'}
 function blank(cat,date,p,mode){
-  const T=today(),src=(mode==='plan'?occ(date):logsOn(date)).filter(isMeal);
+  const T=today(),src=mode==='plan'?planCov(date):logsOn(date).filter(isMeal);
   return {sub:p?p.sub||'':cat==='meal'?nextMeal(src):'러닝',time:p?p.time||'':date===T&&mode!=='plan'?nowHM():'',title:'',kcal:'',minutes:''};
 }
-function planSlot(date){const s=nextMeal(occ(date).filter(isMeal));if(s!=='간식')return [date,s];const d2=add(date,1),s2=nextMeal(occ(d2).filter(isMeal));return s2!=='간식'?[d2,s2]:[date,'간식']}
-function autoSub(){const f=st.f;if(f&&f.kind==='rec'&&f.subAuto&&f.cat==='meal')f.cur.sub=nextMeal((f.mode==='plan'?occ(f.date):logsOn(f.date)).filter(isMeal))}
+function planSlot(date){const s=nextMeal(planCov(date));if(s!=='간식')return [date,s];const d2=add(date,1),s2=nextMeal(planCov(d2));return s2!=='간식'?[d2,s2]:[date,'간식']}
+function autoSub(){const f=st.f;if(f&&f.kind==='rec'&&f.subAuto&&f.cat==='meal')f.cur.sub=nextMeal(f.mode==='plan'?planCov(f.date):logsOn(f.date).filter(isMeal))}
 function openRec(cat,mode,date,opt){
   opt=opt||{};
   st.f={kind:'rec',cat,mode,date,planId:opt.planId||null,editPlan:opt.editPlan||null,editLog:opt.editLog||null,items:[],open:true,idx:null,x:!!opt.x,loaded:false,differ:false,repeat:false,cur:blank(cat,date,opt.planId?plan(opt.planId):null,mode),subAuto:!opt.planId&&!opt.editPlan&&!opt.editLog&&!opt.x};
@@ -716,8 +718,10 @@ document.addEventListener('submit',async ev=>{
 let sx=null,sy=0;const iosApp=window.navigator.standalone===true;
 document.addEventListener('touchstart',e=>{const t=e.touches[0];sx=(iosApp&&t.clientX<28&&st.view!=='home'&&st.view!=='login')?t.clientX:null;sy=t.clientY},{passive:true});
 document.addEventListener('touchend',e=>{if(sx===null)return;const t=e.changedTouches[0];if(t.clientX-sx>70&&Math.abs(t.clientY-sy)<60){if(st.sheet){st.sheet=null;render()}else home()}sx=null},{passive:true});
+async function checkUpdate(){try{const r=await fetch(location.pathname+'?v='+Date.now(),{cache:'reload'});const t=await r.text();const m=t.match(/const VER='([^']+)'/);if(m&&m[1]!==VER&&!st.f)location.reload()}catch(e){}}
+checkUpdate();
 let lastDay=today();
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&today()!==lastDay){if(st.sel===lastDay)st.sel=today();lastDay=today();if(st.token)ensure(monday(st.sel),add(monday(st.sel),6)).then(()=>{if(st.view==='home')render()}).catch(()=>{})}});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')checkUpdate();if(document.visibilityState==='visible'&&today()!==lastDay){if(st.sel===lastDay)st.sel=today();lastDay=today();if(st.token)ensure(monday(st.sel),add(monday(st.sel),6)).then(()=>{if(st.view==='home')render()}).catch(()=>{})}});
 }
 </script>
 </body>
