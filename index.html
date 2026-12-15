@@ -128,7 +128,7 @@ nav.tab button[aria-current=page]{color:var(--ink);font-weight:600}
 <div id="toast" role="status" aria-live="polite"></div>
 <script>
 {
-const VER='2026-12-15.19';
+const VER='2026-12-15.20';
 const SB='https://zvmfuvwtuxeytnjqxzmi.supabase.co';
 const KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inp2bWZ1dnd0dXhleXRuanF4em1pIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTcyMDMyNDcsImV4cCI6MjExMjc3OTI0N30.hLEiijk3CeG4MKlaUC9o2bEUFUyI7m--AquZrVkc2MY';
 const ERR={TITLE:'내용을 적어 주세요',NOT_FOUND:'이미 지워졌거나 찾을 수 없어요',BAD_TABLE:'잘못된 요청이에요'};
@@ -736,7 +736,8 @@ function vRec(){
 <div class="sb" style="margin-top:-6px"><label class="pill s" style="position:relative;overflow:hidden">${IC.cal.replace('width="20" height="20"','width="16" height="16"')}다른 날짜<input type="date" data-f="date" data-r="1" value="${f.date}" aria-label="다른 날짜 고르기" style="position:absolute;inset:0;opacity:0"></label>
 <button type="button" class="sw" role="switch" aria-checked="${f.repeat}" data-a="fRepeat" style="width:auto">매주 ${DOW[dow(f.date)]}요일 반복<i></i></button></div>`;
     if(f.editPlan&&f.repeat)h+=`<p class="note">반복 계획을 고치면 모든 주에 함께 바뀌어요. 이날만 바꾸려면 계획 메뉴에서 '다른 날로 옮기기'를 쓰세요.</p>`;
-    h+=fields(f)+`</div><div style="max-width:480px;margin:0 auto;padding:0 20px calc(28px + env(safe-area-inset-bottom))"><button type="button" class="btn big" data-a="fSavePlan" ${st.busy?'disabled':''}>${f.editPlan?'계획 고치기':'계획 저장하기'}</button></div>`;
+    if(!f.editPlan&&f.cat!=='meal'){const ps=occ(f.date).filter(p=>p.category===f.cat);if(ps.length)h+=`<div class="col"><span class="sub" style="font-weight:500">${md(f.date)}에 세운 ${CATN[f.cat]} 계획</span>${ps.map(p=>`<div class="pl"><b>계획</b><span class="grow">${esc(text(p))}</span><span class="kc">${p.time||''}</span><button type="button" class="ib" data-a="pEditIn" data-id="${p.id}" aria-label="${esc(text(p))} 계획 고치기">${IC.pen}</button></div>`).join('')}</div>`}
+    h+=fields(f)+`</div><div style="max-width:480px;margin:0 auto;padding:0 20px calc(28px + env(safe-area-inset-bottom))"><button type="button" class="btn big" data-a="fSavePlan" ${st.busy?'disabled':''}>${f.editPlan?'계획 고치기':'계획 저장하기'}</button>${f.saved&&!f.editPlan?`<button type="button" class="btn o" data-a="fDone" style="margin-top:8px;width:100%">다 세웠어요</button>`:''}</div>`;
     return h;
   }
   if(f.date>T){
@@ -1001,7 +1002,11 @@ const A={
   fItemDel:b=>{const f=st.f;f.items.splice(+b.i,1);if(!f.items.length){f.open=true;f.loaded=false}f.idx=null;render()},
   fSavePlan:()=>busy(async()=>{const f=st.f,c=f.cur;if(!hasContent(f,c)){toast(f.cat==='meal'?'메뉴를 적어 주세요':f.cat==='todo'?'할 일을 적어 주세요':'운동 시간이나 내용을 적어 주세요');return}
     const body=Object.assign(payload(f,c),{repeat_weekly:f.repeat});if(f.editPlan)body.id=f.editPlan;
-    await call('haru_save_plan',{p:body});st.sel=f.date;await ensure(monday(f.date),add(monday(f.date),6));await reload();toast(f.editPlan?'계획을 고쳤어요':'계획을 세웠어요');home()}),
+    await call('haru_save_plan',{p:body});st.sel=f.date;await ensure(monday(f.date),add(monday(f.date),6));await reload();
+    if(f.editPlan){toast('계획을 고쳤어요');home();return}
+    f.saved=(f.saved||0)+1;f.repeat=false;f.pick={};f.cur=blank(f.cat,f.date,null,'plan');f.subAuto=true;
+    setTimeout(()=>{render();window.scrollTo(0,0)},0);toast('계획을 세웠어요. 이어서 더 세울 수 있어요')}),
+  fDone:()=>home(),
   fSaveExec:()=>busy(async()=>{const f=st.f;
     if(f.editLog){if(!hasContent(f,f.cur)){toast('내용을 적어 주세요');return}const l=logById(f.editLog);await call('haru_save_log',{p:Object.assign(payload(f,f.cur),{id:l.id,plan_id:l.plan_id||'',extra:l.extra})});await reload();toast('기록을 고쳤어요');home();return}
     const list=f.items.slice();if(f.open&&hasContent(f,f.cur)){const it=Object.assign({},f.cur,{fromPlan:false});if(f.idx!=null)list[f.idx]=it;else list.push(it)}
