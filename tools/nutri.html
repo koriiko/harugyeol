@@ -56,7 +56,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 const log = t => { $('log').textContent = t; };
 function fail(msg) { $('err').hidden = false; $('err').textContent = msg; }
 function itemsOf(j) {
-  const b = j && j.response && j.response.body;
+  const root = j && (j.response || j), b = root && root.body;
   if (!b) return null;
   let it = b.items;
   if (it && !Array.isArray(it)) it = it.item;
@@ -70,7 +70,7 @@ function xmlError(t) {
 }
 const mask = t => key ? String(t).split(key).join('***') : String(t);
 function apiError(j) {
-  const h = j && (j.response && j.response.header);
+  const h = j && (j.response || j).header;
   if (h && h.resultCode && h.resultCode !== '00') return `${h.resultCode} ${h.resultMsg || ''}`.trim();
   const o = j && j.OpenAPI_ServiceResponse && j.OpenAPI_ServiceResponse.cmmMsgHeader;
   if (o) return `${o.returnReasonCode || ''} ${o.errMsg || ''} ${o.returnAuthMsg || ''}`.trim();
