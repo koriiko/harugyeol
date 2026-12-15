@@ -125,7 +125,7 @@ nav.tab button[aria-current=page]{color:var(--ink);font-weight:600}
 <div id="toast" role="status" aria-live="polite"></div>
 <script>
 {
-const VER='2026-12-15.10';
+const VER='2026-12-15.11';
 const SB='https://zvmfuvwtuxeytnjqxzmi.supabase.co';
 const KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inp2bWZ1dnd0dXhleXRuanF4em1pIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTcyMDMyNDcsImV4cCI6MjExMjc3OTI0N30.hLEiijk3CeG4MKlaUC9o2bEUFUyI7m--AquZrVkc2MY';
 const ERR={TITLE:'내용을 적어 주세요',NOT_FOUND:'이미 지워졌거나 찾을 수 없어요',BAD_TABLE:'잘못된 요청이에요'};
@@ -381,10 +381,13 @@ async function load(from,to){
 }
 async function ensure(a,b){if(st.data&&st.range&&a>=st.range[0]&&b<=st.range[1])return;await load(add(a,-35),add(b,35))}
 const reload=()=>load(st.range[0],st.range[1]);
+const SAVED='\u2063\u2063\u2063\u2063\u2063\u2063\u2063\u2063';
+const savedLogin=()=>{const t=store.get('haru_rt'),n=store.get('haru_rn');return t&&n?{t,n}:null};
+function forgetSaved(except){const s=savedLogin();store.set('haru_rt',null);store.set('haru_rn',null);if(s&&s.t!==except)rpc('haru_logout',{p_token:s.t}).catch(()=>{})}
 function saveCred(id,pw){try{if(window.PasswordCredential&&navigator.credentials)navigator.credentials.store(new PasswordCredential({id,password:pw,name:id})).catch(()=>{})}catch(e){}}
 let credTried=false;
 function credFill(){
-  if(credTried||st.view!=='login'||st.auth!=='login'||store.get('haru_pwsave')==='0'||!window.PasswordCredential||!navigator.credentials)return;
+  if(credTried||st.view!=='login'||st.auth!=='login'||savedLogin()||store.get('haru_pwsave')==='0'||!window.PasswordCredential||!navigator.credentials)return;
   credTried=true;
   navigator.credentials.get({password:true,mediation:'optional'}).then(c=>{
     if(!c||c.type!=='password'||st.view!=='login')return;
@@ -458,9 +461,10 @@ const PH={
  period:{name:'생리 중이에요',short:'몸이 쉽게 지칠 수 있어요',body:'아랫배가 묵직하거나 쉽게 지칠 수 있어요.',tips:['무리한 운동보다 가벼운 걷기나 스트레칭','배를 따뜻하게 하면 통증이 덜할 수 있어요','잠을 넉넉히 자기']},
  after:{name:'지금은 생리 후 시기예요',short:'몸이 비교적 가벼운 시기예요',body:'몸이 한결 가볍게 느껴지는 사람이 많아요. 사람마다 다를 수 있어요.',tips:['컨디션이 좋으면 운동 강도를 조금 올려 보기','새로운 계획을 시작해 보기 좋은 때']},
  ovul:{name:'지금은 배란 전후 시기예요',short:'아랫배가 살짝 당길 수 있어요',body:'아랫배가 살짝 당기거나 분비물이 늘 수 있어요.',tips:['불편하면 운동 강도를 낮추기']},
+ mid:{name:'지금은 배란 후 시기예요',short:'몸이 조금 무겁게 느껴질 수 있어요',body:'배란 뒤에는 기초체온이 조금 오르고, 사람에 따라 몸이 무겁거나 쉽게 피곤할 수 있어요. 생리 전 증상은 사람에 따라 예정일 1~2주 전부터 나타나기도 해요.',tips:['물을 충분히 마시기','하던 운동은 무리하지 않는 선에서 이어가기','잠을 평소처럼 챙기기']},
  before:{name:'지금은 생리 전 시기예요',short:'쉽게 피곤하고 단 음식이 당길 수 있어요',body:'쉽게 피곤하고 단 음식이나 빵, 면이 당길 수 있어요. 몸이 붓거나 예민해지기도 해요.',tips:['단 간식 대신 과일이나 견과류 한 줌','커피와 짠 음식은 평소보다 조금 덜','가볍게 걷기나 스트레칭으로 몸 풀기']}
 };
-function phaseOf(day,L){const ov=L-14;if(day<=5)return 'period';if(day>=ov-2&&day<=ov+1)return 'ovul';if(day<ov-2)return 'after';return 'before'}
+function phaseOf(day,L){const ov=L-14;if(day<=5)return 'period';if(day>=ov-2&&day<=ov+1)return 'ovul';if(day<ov-2)return 'after';if(day>=L-6)return 'before';return 'mid'}
 function cyc(d){
   const ps=D().periods.map(p=>p.start_date).sort();if(!ps.length)return null;
   const gaps=[];for(let i=1;i<ps.length;i++){const g=diff(ps[i],ps[i-1]);if(g>=15&&g<=60)gaps.push(g)}
@@ -504,16 +508,17 @@ const hd=(t,right)=>`<div class="hd"><button type="button" class="ib" data-a="ba
 
 /* ---------- 로그인 ---------- */
 function vLogin(){
-  const up=st.auth==='signup';
+  const up=st.auth==='signup',sv=!up&&savedLogin();
   return `<div class="lg"><div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:calc(32px + env(safe-area-inset-top)) 24px 24px">
 ${ring([{c:'#9AA6FF',done:1},{c:'#F2B33D',done:1},{c:'#E0607E',done:1},{c:'#807A9E',done:0}],150,66)}
 <div style="text-align:center"><p class="d" style="font-size:46px;font-weight:600;line-height:1.1">하루결</p><p style="margin-top:8px;font-size:15px;color:var(--onM)">계획하고, 실행하고, 돌아보는 하루</p></div></div>
 <form data-form="auth" novalidate>
 <div class="seg" role="group" aria-label="로그인 또는 가입"><button type="button" data-a="authTab" data-v="login" aria-pressed="${!up}">로그인</button><button type="button" data-a="authTab" data-v="signup" aria-pressed="${up}">계정 만들기</button></div>
-<label class="l">닉네임<input class="f" name="nick" autocomplete="username" autocapitalize="off" maxlength="20" required value="${esc(store.get('haru_n')||'')}"></label>
-<label class="l">비밀번호<input class="f" name="pass" type="password" autocomplete="${up?'new-password':'current-password'}" required></label>
+<label class="l">닉네임<input class="f" name="nick" autocomplete="username" autocapitalize="off" maxlength="20" required value="${esc(sv?sv.n:(store.get('haru_n')||''))}"></label>
+<label class="l">비밀번호<input class="f" name="pass" type="password" autocomplete="${up?'new-password':'current-password'}" required value="${sv?SAVED:''}"></label>
+${sv?`<p class="note" style="margin-top:-6px">저장된 비밀번호로 로그인해요. 다른 비밀번호를 쓰려면 지우고 새로 입력하세요.</p>`:''}
 ${up?`<label class="l">비밀번호 확인<input class="f" name="pass2" type="password" autocomplete="new-password" required></label><p class="note">닉네임과 비밀번호를 잊으면 찾을 방법이 없어요. 따로 적어 두세요.</p>`:''}
-<label class="pwsave"><input type="checkbox" name="save" ${store.get('haru_pwsave')!=='0'?'checked':''}><span>비밀번호 저장<span class="note" style="display:block">휴대폰·브라우저의 비밀번호 관리자에 저장해요</span></span></label>
+<label class="pwsave"><input type="checkbox" name="save" ${store.get('haru_pwsave')!=='0'?'checked':''}><span>비밀번호 저장<span class="note" style="display:block">이 기기에서는 다음부터 비밀번호를 입력하지 않아도 돼요</span></span></label>
 ${st.aerr?`<p class="err" role="alert">${esc(st.aerr)}</p>`:''}
 <button class="btn big" type="submit" ${st.busy?'disabled':''}>${up?'계정 만들고 시작하기':'로그인'}</button>
 <p class="row note" style="justify-content:center">${IC.lock}내 기록은 내 계정에서만 보여요</p>${CREDIT}
@@ -720,9 +725,10 @@ function vCycle(){
   let h=`<div class="pg"><h1>주기</h1>`;
   if(c&&c.day!==null){
     h+=`<section class="sb" style="align-items:flex-end"><div><p class="sub">${c.phase==='period'?'생리 시작 후':'다음 생리 예정일까지'}</p><p class="d" style="font-size:64px;font-weight:600;line-height:1.05;color:var(--roseT)">${c.phase==='period'?c.day+'일째':c.left===0?'D-day':'D-'+c.left}</p></div><div style="text-align:right;padding-bottom:8px"><p class="d" style="font-size:18px;font-weight:600">${full(c.next)}</p><p class="sub">주기 ${c.day}일째</p></div></section>`;
-    let cells='';for(let i=1;i<=c.L;i++){const ph=phaseOf(i,c.L),bg=i===c.day?'var(--ink)':ph==='period'?'#E0607E':ph==='after'?'#E2DFEA':ph==='ovul'?'#B9B1DD':'#F4C3D1';cells+=`<span style="flex:1;height:${i===c.day?24:14}px;border-radius:4px;background:${bg}"></span>`}
-    const ov=c.L-14,a=5,b=Math.max(0,ov-3-5),o=4,z=Math.max(0,c.L-a-b-o);
-    h+=`<div class="col" role="img" aria-label="${c.L}일 주기 중 ${c.day}일째, ${PH[c.phase].name}"><div style="display:flex;gap:2px;align-items:flex-end;height:24px">${cells}</div><div style="display:flex;font-size:12px;color:var(--mut)"><span style="flex:${a}">생리</span>${b?`<span style="flex:${b}">생리 후</span>`:''}<span style="flex:${o}">배란</span><span style="flex:${z};text-align:right">생리 전</span></div></div>
+    let cells='';for(let i=1;i<=c.L;i++){const ph=phaseOf(i,c.L),bg=i===c.day?'var(--ink)':ph==='period'?'#E0607E':ph==='after'?'#E2DFEA':ph==='ovul'?'#B9B1DD':ph==='mid'?'#EBDDE6':'#F4C3D1';cells+=`<span style="flex:1;height:${i===c.day?24:14}px;border-radius:4px;background:${bg}"></span>`}
+    const cnt={period:0,after:0,ovul:0,mid:0,before:0};for(let i=1;i<=c.L;i++)cnt[phaseOf(i,c.L)]++;
+    const lbl=[['period','생리'],['after','생리 후'],['ovul','배란'],['mid','배란 후'],['before','생리 전']].filter(([k])=>cnt[k]).map(([k,t])=>`<span style="flex:${cnt[k]};white-space:nowrap;overflow:hidden${k==='before'?';text-align:right':''}">${t}</span>`).join('');
+    h+=`<div class="col" role="img" aria-label="${c.L}일 주기 중 ${c.day}일째, ${PH[c.phase].name}"><div style="display:flex;gap:2px;align-items:flex-end;height:24px">${cells}</div><div style="display:flex;gap:2px;font-size:12px;color:var(--mut)">${lbl}</div></div>
 <section class="card"><h2 style="font-size:20px">${PH[c.phase].name}</h2><p style="font-size:14px;color:#3D3955">${PH[c.phase].body}</p><ul style="list-style:none;margin:4px 0 0;padding:12px 14px;border-radius:16px;background:var(--roseS);display:flex;flex-direction:column;gap:8px">${PH[c.phase].tips.map(t=>`<li class="row" style="font-size:14px"><span style="width:7px;height:7px;border-radius:50%;background:var(--roseT);flex:none"></span>${t}</li>`).join('')}</ul></section>`;
   }else h+=`<section class="card"><h2 style="font-size:20px">생리 시작일을 넣어 주세요</h2><p style="font-size:14px;color:#3D3955">최근 3개월의 생리 시작일을 넣으면 평균 주기로 다음 예정일을 계산하고, 그 시기에 흔한 몸 상태를 알려 드려요.</p></section>`;
   h+=`<section class="card" style="gap:4px"><div class="sb" style="margin-bottom:4px"><h3>최근 시작일</h3></div>
@@ -870,8 +876,8 @@ const A={
     toast(bad.length?`일부 기기에 보내지 못했어요 (${bad.map(x=>x.status).join(', ')})`:'테스트 알림을 보냈어요. 곧 도착해요');
   }),
   acctDelAsk:()=>{st.sheet.del=true;render()},
-  acctDel:()=>busy(async()=>{const pw=(sheetEl.querySelector('[data-s=pw]')||{}).value||'';const r=await call('haru_delete_account',{p_password:pw});if(r&&r.error){toast('비밀번호가 맞지 않아요');return}store.set('haru_n',null);signOutLocal();render();toast('계정과 기록을 모두 지웠어요')}),
-  logout:async()=>{try{const sub=await mySub();if(sub){await call('haru_push_off',{p_endpoint:sub.endpoint});await sub.unsubscribe()}}catch(e){}try{await call('haru_logout')}catch(e){}try{navigator.credentials&&navigator.credentials.preventSilentAccess&&navigator.credentials.preventSilentAccess().catch(()=>{})}catch(e){}signOutLocal();credTried=true;render();toast('로그아웃했어요')},
+  acctDel:()=>busy(async()=>{const pw=(sheetEl.querySelector('[data-s=pw]')||{}).value||'';const r=await call('haru_delete_account',{p_password:pw});if(r&&r.error){toast('비밀번호가 맞지 않아요');return}store.set('haru_n',null);store.set('haru_rt',null);store.set('haru_rn',null);signOutLocal();render();toast('계정과 기록을 모두 지웠어요')}),
+  logout:async()=>{try{const sub=await mySub();if(sub){await call('haru_push_off',{p_endpoint:sub.endpoint});await sub.unsubscribe()}}catch(e){}forgetSaved(st.token);try{await call('haru_logout')}catch(e){}try{navigator.credentials&&navigator.credentials.preventSilentAccess&&navigator.credentials.preventSilentAccess().catch(()=>{})}catch(e){}signOutLocal();credTried=true;render();toast('로그아웃했어요')},
   shClose:()=>{st.sheet=null;render()},
   shBg:(b,el,ev)=>{if(ev.target===el){st.sheet=null;render()}},
   newRec:b=>{st.sheet=null;openRec(b.c,b.m,b.d||st.sel)},
@@ -948,6 +954,8 @@ document.addEventListener('input',ev=>{
     if(t.dataset.f==='cur.title'&&st.f.cat==='meal'){clearTimeout(estT);estT=setTimeout(updateEst,350)}}
   if(t.dataset.s&&st.sheet)st.sheet[t.dataset.s]=t.value;
 });
+document.addEventListener('focusin',ev=>{const t=ev.target;if(t.name==='pass'&&t.value===SAVED)t.value=''});
+document.addEventListener('focusout',ev=>{const t=ev.target;if(t.name==='pass'&&!t.value&&st.view==='login'&&st.auth==='login'&&savedLogin())t.value=SAVED});
 document.addEventListener('change',async ev=>{
   const t=ev.target;
   if(t.dataset.ntf==='time'&&st.ntf){st.ntf.time=t.value;if(st.ntf.on&&t.value){try{const r=await ntfSave(t.value);toast(`알림 시각을 ${r.time}으로 바꿨어요`)}catch(e){toast('시각을 바꾸지 못했어요')}}return}
@@ -959,10 +967,21 @@ document.addEventListener('submit',async ev=>{
     const nick=fm.nick.value.trim(),pass=fm.pass.value,up=st.auth==='signup',save=!!(fm.save&&fm.save.checked);store.set('haru_pwsave',save?'1':'0');
     if(up&&fm.pass2&&fm.pass2.value!==pass){st.aerr='비밀번호 확인이 맞지 않아요';render();return}
     if(!nick||!pass){st.aerr='닉네임과 비밀번호를 넣어 주세요';render();return}
+    const sv=savedLogin();
+    if(!up&&pass===SAVED){
+      if(!sv||nick.toLowerCase()!==String(sv.n).toLowerCase()){st.aerr='비밀번호를 입력해 주세요';render();return}
+      st.busy=true;st.aerr='';render();
+      try{st.token=sv.t;st.nick=sv.n;sess.set('haru_t',sv.t);if(!save)store.set('haru_rt',null);
+        st.sel=today();await ensure(monday(st.sel),add(monday(st.sel),13));st.view='home';try{history.replaceState({v:'home'},'')}catch(e){}
+        if(!save){store.set('haru_rn',null)}
+      }catch(e){st.token=null;sess.set('haru_t',null);st.view='login';st.auth='login';if(e.message==='다시 로그인해 주세요'){forgetSaved();st.aerr='저장된 로그인 정보가 만료됐어요. 비밀번호를 입력해 주세요'}else st.aerr=e.message}finally{st.busy=false;render()}
+      return;
+    }
     st.busy=true;st.aerr='';render();
     try{const r=await rpc(up?'haru_signup':'haru_login',{p_nickname:nick,p_password:pass});
       if(r&&r.error){st.aerr=AERR[r.error]||'다시 시도해 주세요';return}
-      st.token=r.token;st.nick=r.nickname;sess.set('haru_t',r.token);store.set('haru_n',r.nickname);if(save)saveCred(r.nickname,pass);
+      st.token=r.token;st.nick=r.nickname;sess.set('haru_t',r.token);store.set('haru_n',r.nickname);
+      if(save){forgetSaved(r.token);store.set('haru_rt',r.token);store.set('haru_rn',r.nickname);saveCred(r.nickname,pass)}else forgetSaved();
       st.sel=today();await ensure(monday(st.sel),add(monday(st.sel),13));st.view='home';try{history.replaceState({v:'home'},'')}catch(e){}
       if(up)toast('환영해요, '+r.nickname+'님');
     }catch(e){st.aerr=e.message}finally{st.busy=false;render()}
