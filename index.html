@@ -118,7 +118,7 @@ nav.tab button[aria-current=page]{color:var(--ink);font-weight:600}
 <div id="toast" role="status" aria-live="polite"></div>
 <script>
 {
-const VER='2026-12-15.3';
+const VER='2026-12-15.4';
 const SB='https://zvmfuvwtuxeytnjqxzmi.supabase.co';
 const KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inp2bWZ1dnd0dXhleXRuanF4em1pIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTcyMDMyNDcsImV4cCI6MjExMjc3OTI0N30.hLEiijk3CeG4MKlaUC9o2bEUFUyI7m--AquZrVkc2MY';
 const ERR={TITLE:'내용을 적어 주세요',NOT_FOUND:'이미 지워졌거나 찾을 수 없어요',BAD_TABLE:'잘못된 요청이에요'};
@@ -175,39 +175,72 @@ const IC={
  chev:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#B02A55" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M9 6l6 6-6 6"/></svg>'
 };
 
-/* 메뉴 글 → 칼로리 추정 (식약처 음식 영양성분 데이터) */
-/* 메뉴 글 → 칼로리 추정 (식약처 음식 영양성분 데이터) */
+/* 메뉴 글 → 칼로리 추정 (식약처 음식·원재료성·가공식품 영양성분 데이터) */
 const EST = (() => {
-  let F = null; // [{n,k,u,w,o,m,e,N,B}]
-  const SYN = [['삶은계란', '달걀삶은것'], ['삶은달걀', '달걀삶은것'], ['계란', '달걀'], ['돈카츠', '돈가스'], ['돈까스', '돈가스'], ['카츠', '가스'], ['공기밥', '쌀밥'], ['흰밥', '쌀밥'], ['아아', '아메리카노아이스'], ['따아', '아메리카노핫']];
+  let F = [], IDX = new Map(), loaded = false;
+  const SYN = [['삶은계란', '달걀삶은것'], ['삶은달걀', '달걀삶은것'], ['계란', '달걀'], ['돈카츠', '돈가스'], ['돈까스', '돈가스'], ['카츠', '가스'], ['공기밥', '쌀밥'], ['흰밥', '쌀밥'], ['아아', '아메리카노아이스'], ['따아', '아메리카노핫'], ['양고기', '어린양고기'], ['목살', '목심']];
   const norm = s => String(s || '').toLowerCase().replace(/[\s_\-·ㆍ\/(),.\[\]]+/g, '');
   const grams = s => { const a = []; for (let i = 0; i < s.length - 1; i++) a.push(s.slice(i, i + 2)); return a.length ? a : [s]; };
   function dice(A, B) { const m = new Map(); B.forEach(x => m.set(x, (m.get(x) || 0) + 1)); let h = 0; A.forEach(x => { const c = m.get(x); if (c) { h++; m.set(x, c - 1); } }); return 2 * h / (A.length + B.length); }
-  function load(rows) { F = rows.map(r => { const N = norm(r[0]); return { n: r[0], k: r[1], u: r[2] ? 'ml' : 'g', w: r[3], o: r[4], m: r[5], e: r[6], N, B: grams(N), S: String(r[0]).split('_').map(norm), kit: /간편조리세트|밀키트/.test(r[0]) }; }); }
-  const ready = () => !!F;
-  function search(q, n) {
-    let Q = norm(q); SYN.forEach(([a, b]) => { if (Q.includes(a)) Q = Q.replace(a, b); }); Q = Q.replace(/^(아이스|핫)(.+)$/, '$2$1');
-    if (!Q) return [];
+  // 행: [이름, kcal/100, 0=g·1=ml, 1인분 무게, 출처순위, 제조사, 무게확실도(0 확인·1 포장무게·2 없음), 자료(0 음식·1 원재료·2 가공), 포장무게, 분류명, 생것감점]
+  function mk(r) {
+    const N = norm(r[0]), S = String(r[0]).split('_').map(norm);
+    if (r[9]) S.push(norm(r[9]));
+    let K = null;
+    if (r[7] === 1) { // 원재료: 돼지고기_삼겹살_생것 → 삼겹살·돼지삼겹살
+      const seg = String(r[0]).split('_').map(x => norm(x.replace(/\(.*?\)/g, ''))).filter(Boolean);
+      const meat = seg.length > 1 && /고기$/.test(seg[0]), rest = seg.slice(meat ? 1 : 0).filter(x => !PREPW.test(x));
+      if (meat && rest.length === 1) { const p = seg[0].replace(/고기$/, ''); K = [rest[0], p + rest[0]]; if (!/살$/.test(rest[0])) K.push(rest[0] + '살', p + rest[0] + '살'); }
+    }
+    return { n: r[0], k: r[1], u: r[2] ? 'ml' : 'g', w: r[3], o: r[4], m: r[5], e: r[6], src: r[7] || 0, pw: r[8] || 0, pen: r[10] || 0, N, S, K, B: grams(N), kit: /간편조리세트|밀키트/.test(r[0]) };
+  }
+  const PREPW = /^(생것|구운것|삶은것|찐것|볶은것|데친것|튀긴것|말린것|조린것|부친것|익힌것|껍질포함|껍질제거|대표|평균|육|살코기|한우|육우|국산|국내산|수입산)$/;
+  function add(rows) {
+    for (const r of rows) {
+      const f = mk(r), i = F.length; F.push(f);
+      const keys = new Set(f.B); f.S.concat(f.K || []).forEach(s => grams(s).forEach(g => keys.add(g)));
+      keys.forEach(g => { let a = IDX.get(g); if (!a) IDX.set(g, a = []); a.push(i); });
+    }
+    loaded = true;
+  }
+  function load(rows) { F = []; IDX = new Map(); add(rows); }
+  const ready = () => loaded;
+  const size = () => F.length;
+  function prep(q) { let Q = norm(q); SYN.forEach(([a, b]) => { if (Q.includes(a) && !Q.includes(b)) Q = Q.replace(a, b); }); return Q.replace(/^(아이스|핫)(.+)$/, '$2$1'); }
+  function rank(Q) {
     const QB = grams(Q), res = [];
-    for (const f of F) {
-      let s;
+    let cand;
+    if (Q.length < 2) cand = F.keys();
+    else { const set = new Set(); QB.forEach(g => (IDX.get(g) || []).forEach(i => set.add(i))); cand = set; }
+    for (const i of cand) {
+      const f = F[i]; let s;
       if (f.N === Q) s = 1.3;
-      else if (f.S[0] === Q) s = 1.15;
+      else if (f.S[0] === Q || (f.K && f.K.includes(Q))) s = 1.15;
       else if (f.S.includes(Q)) s = 0.8;
-      else if (f.N.includes(Q)) { const cv = Q.length / f.N.length; if (f.m && cv < 0.5) continue; s = 0.55 + 0.4 * cv; }
+      else if (f.N.includes(Q)) { const cv = Q.length / f.N.length; if (f.m && cv < 0.5) { if (!f.N.startsWith(Q)) continue; const l = f.n.toLowerCase(); s = l.startsWith(Q) && /^([\s(\[_\-]|$)/.test(l.slice(Q.length)) ? 0.85 : 0.62 + 0.3 * cv; } else s = 0.55 + 0.4 * cv; }
       else if (f.N.length >= 2 && Q.includes(f.N)) s = 0.5 + 0.4 * f.N.length / Q.length;
       else { s = dice(QB, f.B); if (s < 0.7) continue; }
-      s += (f.m ? 0 : 0.12) + (7 - f.o) * 0.008 + (f.e === 0 ? 0.04 : f.e === 1 ? 0.015 : 0) - (f.kit ? 0.25 : 0);
+      s += (f.m ? 0 : 0.12) + (7 - f.o) * 0.008 + (f.e === 0 ? 0.04 : f.e === 1 ? 0.015 : 0) - (f.kit ? 0.25 : 0) + (f.pen === 1 ? (Q.includes('생') ? 0 : -0.03) : f.pen === 2 ? -0.03 : f.pen === 3 ? 0.015 : 0);
       if (s < 0.62) continue;
       res.push([s, f]);
     }
-    res.sort((a, b) => b[0] - a[0]);
-    return res.slice(0, n || 5).map(x => x[1]);
+    return res.sort((a, b) => b[0] - a[0] || a[1].N.length - b[1].N.length);
+  }
+  function search(q, n) { return scored(q, n).map(x => x[1]); }
+  function scored(q, n) {
+    const Q = prep(q); if (!Q) return [];
+    let r = rank(Q);
+    const raw = /회$/.test(Q) ? Q.slice(0, -1) : /^생./.test(Q) ? Q.slice(1) : '';
+    if (raw.length >= 1 && (!r.length || r[0][0] < 1.1)) { // 방어회·생연어 → 방어·연어 생것
+      const r2 = rank(raw).filter(x => x[1].N.includes('생것'));
+      r = r2.concat(r.filter(x => !r2.some(y => y[1] === x[1])));
+    }
+    return r.slice(0, n || 5);
   }
   const NUM = { '반': 0.5, '한': 1, '두': 2, '세': 3, '네': 4 };
-  const PER = ['인분', '인', '그릇', '접시', '잔', '컵', '줄'];
-  const BAD = ['개', '꼬치', '숟가락', '스푼', '조각', '캔', '병', '판', '장', '알', '쪽', '봉지', '팩'];
-  const QRE = new RegExp('\\s*(\\d+(?:\\.\\d+)?(?:\\/\\d+)?|반|한|두|세|네)\\s*(' + PER.concat(['공기', 'kg', 'g', '그램', 'ml', '㎖', 'l', '리터', 'cc'], BAD).join('|') + ')?\\s*$', 'i');
+  const PER = ['인분', '인', '그릇', '접시'], CUP = ['잔', '컵'], PKG = ['개', '캔', '병', '봉지', '봉', '팩', '줄'];
+  const BAD = ['꼬치', '숟가락', '스푼', '조각', '판', '장', '알', '쪽'];
+  const QRE = new RegExp('\\s*(\\d+(?:\\.\\d+)?(?:\\/\\d+)?|반|한|두|세|네)\\s*(' + PER.concat(CUP, PKG, ['공기', 'kg', 'g', '그램', 'ml', '㎖', 'l', '리터', 'cc'], BAD).sort((a, b) => b.length - a.length).join('|') + ')?\\s*$', 'i');
   function qnum(s) { if (NUM[s] != null) return NUM[s]; if (s.includes('/')) { const [a, b] = s.split('/').map(Number); return b ? a / b : NaN; } return Number(s); }
   function parseItem(raw) {
     const t = raw.trim(); if (!t) return null;
@@ -218,7 +251,9 @@ const EST = (() => {
       const u = (m[2] || '').toLowerCase();
       if (!u) { unit = '인분'; note = '단위가 없어 인분으로 봤어요'; }
       else if (u === '공기') { unit = 'g'; qty *= 210; note = '1공기를 210g으로 봤어요'; }
-      else if (PER.includes(u)) { unit = '인분'; if (u === '잔' || u === '컵' || u === '줄') note = `1${u}을 1인분으로 봤어요`; }
+      else if (PER.includes(u)) unit = '인분';
+      else if (CUP.includes(u)) unit = 'cup:' + u;
+      else if (PKG.includes(u)) unit = 'pkg:' + u;
       else if (u === 'kg') { unit = 'g'; qty *= 1000; }
       else if (u === 'g' || u === '그램') unit = 'g';
       else if (u === 'l' || u === '리터') { unit = 'ml'; qty *= 1000; }
@@ -227,9 +262,28 @@ const EST = (() => {
     }
     return { raw: t, name, qty, unit, note };
   }
-  function kcalOf(f, it) {
-    if (it.unit === '인분') return f.k * f.w / 100 * it.qty;
-    return f.k * it.qty / 100; // g·ml는 1:1로 봄
+  const josa = u => /[각-힣]/.test(u.slice(-1)) && (u.slice(-1).charCodeAt(0) - 0xAC00) % 28 ? '을' : '를';
+  // 이 항목으로 이 단위를 계산할 수 있으면 {kcal, basis, note}, 아니면 {why}
+  function calc(f, it) {
+    const u = it.unit, q = it.qty;
+    if (u === 'g' || u === 'ml') return { kcal: f.k * q / 100, basis: `${f.k} kcal/100${f.u} 기준` };
+    if (u === '인분') {
+      if (f.e === 2) return { why: '1인분 무게 정보가 없는 항목이에요. g·ml로 적어 주세요' };
+      const label = f.src === 2 ? (f.e === 0 ? '1회 섭취참고량' : '포장 1개') : '1인분';
+      return { kcal: f.k * f.w / 100 * q, basis: `${label} ${f.w}${f.u} 기준` };
+    }
+    const unit = u.slice(4);
+    if (u.startsWith('pkg:')) {
+      if (f.src === 2 && f.pw > 0 && f.e === 0 && f.pw > f.w * 1.5) return { why: '여러 번 먹을 양이 한 포장에 든 제품이에요. 인분이나 g·ml로 적어 주세요' };
+      if (f.src === 2 && f.pw > 0) return { kcal: f.k * f.pw / 100 * q, basis: `포장 1${unit} ${f.pw}${f.u} 기준` };
+      if (f.src === 0 && unit === '줄' && f.e !== 2) return { kcal: f.k * f.w / 100 * q, basis: `1인분 ${f.w}${f.u} 기준`, note: '1줄을 1인분으로 봤어요' };
+      return { why: `'${unit}'${josa(unit)} 쓸 수 있는 건 포장 무게가 있는 가공식품뿐이에요. 인분이나 g·ml로 적어 주세요` };
+    }
+    if (u.startsWith('cup:')) {
+      if (f.src === 0 && f.e !== 2) return { kcal: f.k * f.w / 100 * q, basis: `1인분 ${f.w}${f.u} 기준`, note: `1${unit}${josa(unit)} 1인분으로 봤어요` };
+      return { why: `'${unit}'${josa(unit)} 이 항목에 쓸 수 없어요. ml로 적어 주세요` };
+    }
+    return { why: `'${unit}' 단위는 계산하지 않아요. 인분이나 g·ml로 적어 주세요` };
   }
   function estimate(text, pick) {
     pick = pick || {};
@@ -244,25 +298,28 @@ const EST = (() => {
       if (it.direct != null) { total += it.direct; matched++; return Object.assign(it, { ok: true, food: { n: it.name, m: '' }, kcal: it.direct, basis: '적어 주신 kcal 그대로 더했어요', alt: 1, idx: 0 }); }
       if (it.unit.startsWith('bad:')) return missed++, Object.assign(it, { ok: false, why: `'${it.unit.slice(4)}' 단위는 계산하지 않아요. 인분이나 g·ml로 적어 주세요` });
       if (!(it.qty > 0)) return missed++, Object.assign(it, { ok: false, why: '양을 읽지 못했어요' });
-      const c = search(it.name, 5);
+      const c = scored(it.name, 8);
       if (!c.length) return missed++, Object.assign(it, { ok: false, why: '데이터에서 찾지 못했어요' });
-      const i = (pick[norm(it.name)] || 0) % c.length, f = c[i];
-      const k = Math.round(kcalOf(f, it));
+      const top = c[0][0]; // 단위가 안 맞아도 한참 덜 비슷한 음식으로 바꾸지는 않아요
+      const ok = c.filter(x => x[0] >= top - 0.15).map(x => [x[1], calc(x[1], it)]).filter(x => !x[1].why).slice(0, 5);
+      if (!ok.length) return missed++, Object.assign(it, { ok: false, why: calc(c[0][1], it).why });
+      const i = (pick[norm(it.name)] || 0) % ok.length, [f, r] = ok[i];
+      const k = Math.round(r.kcal);
       total += k; matched++;
-      const basis = it.unit === '인분' ? `1인분 ${f.w}${f.u}${f.e === 2 ? '(무게 정보가 없어 100으로 봄)' : ''} 기준` : `${f.k} kcal/100${f.u} 기준`;
-      return Object.assign(it, { ok: true, food: f, kcal: k, basis, alt: c.length, idx: i });
+      return Object.assign(it, { ok: true, food: f, kcal: k, basis: r.basis, note: r.note || it.note, alt: ok.length, idx: i });
     });
     return { items: out, total, matched, missed };
   }
-  return { load, ready, estimate, search, norm };
+  return { load, add, ready, size, estimate, search, norm };
 })();
 
 let foodsP=null,estT=null;
-function loadFoods(){if(!foodsP)foodsP=fetch('foods.json').then(r=>{if(!r.ok)throw new Error('foods');return r.json()}).then(EST.load).catch(()=>{foodsP=null});return foodsP}
+const getJSON=u=>fetch(u).then(r=>{if(!r.ok)throw new Error(u);return r.json()});
+function loadFoods(){if(!foodsP)foodsP=getJSON('foods.json').then(rows=>{EST.load(rows);getJSON('foods-p.json').then(p=>{EST.add(p);updateEst()}).catch(()=>{})}).catch(()=>{foodsP=null});return foodsP}
 function estHTML(){
   const f=st.f;if(!f||f.cat!=='meal')return '';
   const t=(f.cur.title||'').trim();
-  if(!t)return `<p class="note" style="margin-top:-6px">양을 인분이나 g·ml로 함께 적으면 칼로리를 추정해 드려요. 예: 현미밥 210g, 된장찌개 1인분, 떡볶이 반인분</p>`;
+  if(!t)return `<p class="note" style="margin-top:-6px">양을 인분이나 g·ml로 함께 적으면 칼로리를 추정해 드려요. 예: 현미밥 210g, 된장찌개 1인분, 방어회 150g</p>`;
   if(!EST.ready())return `<p class="note" style="margin-top:-6px">칼로리 데이터를 불러오는 중…</p>`;
   const r=EST.estimate(t,f.pick);f.est=r.total;
   if(r.matched&&(f.cur.kcal===''||f.cur.kcalAuto)){f.cur.kcal=String(r.total);f.cur.kcalAuto=true}
@@ -270,7 +327,7 @@ function estHTML(){
   const use=r.matched&&!f.cur.kcalAuto&&String(r.total)!==String(f.cur.kcal)?`<button type="button" class="pill s" data-a="estUse" style="min-height:32px">칼로리에 넣기</button>`:'';
   return `<div class="est"><div class="sb"><p style="font-size:14px">${r.matched?`약 <b class="d" style="font-size:20px">${num(r.total)}</b> kcal <span class="sub">(추정)</span>`:'<span class="sub">계산할 수 있는 음식이 아직 없어요</span>'}</p>${use}</div>
 ${r.items.map(it=>it.ok?`<button type="button" class="ei" data-a="estAlt" data-k="${esc(EST.norm(it.name))}" ${it.alt>1&&it.direct==null?'':'disabled'}><span class="sb" style="width:100%;align-items:flex-start"><span>${esc(it.raw)} → <b>${esc(it.direct!=null?'직접 적은 값':it.food.n.replace(/_/g,' '))}</b>${it.food.m?` <span class="sub">${esc(it.food.m)}</span>`:''}</span><span class="kc">${num(it.kcal)} kcal</span></span><span class="note">${esc(it.basis)}${it.note?', '+esc(it.note):''}${it.alt>1&&it.direct==null?' · 눌러서 다른 항목 보기':''}</span></button>`:`<p class="ei miss">${esc(it.raw)} → ${esc(it.why)}</p>`).join('')}
-${r.missed?`<p class="note" style="color:var(--roseT)">못 찾은 ${r.missed}개는 합계에서 빠졌어요. 포장지나 메뉴판의 kcal를 이름 뒤에 '200kcal'처럼 붙이면 그 값으로 더해요.</p>`:''}<p class="note">식약처 음식 영양성분 데이터로 계산한 추정치예요.</p></div>`;
+${r.missed?`<p class="note" style="color:var(--roseT)">못 찾은 ${r.missed}개는 합계에서 빠졌어요. 포장지나 메뉴판의 kcal를 이름 뒤에 '200kcal'처럼 붙이면 그 값으로 더해요.</p>`:''}<p class="note">식약처 음식·원재료성·가공식품 영양성분 데이터로 계산한 추정치예요.</p></div>`;
 }
 function updateEst(){const box=document.getElementById('est');if(!box||!st.f)return;box.innerHTML=estHTML();const k=document.getElementById('kcalIn');if(k&&k.value!==st.f.cur.kcal)k.value=st.f.cur.kcal}
 
