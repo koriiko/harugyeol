@@ -88,6 +88,9 @@ textarea.f{height:96px;padding:12px 14px;resize:vertical;line-height:1.5}
 .evi{width:40px;height:40px;flex:none;border-radius:12px;background:var(--ink);color:var(--on);display:flex;align-items:center;justify-content:center}
 .warn{font-size:13px;font-weight:600;color:var(--foodT)}
 .note{font-size:12px;color:var(--mut);line-height:1.55}
+.ck{display:flex;align-items:flex-start;gap:10px;font-size:14px;font-weight:500;cursor:pointer}
+.ck input{width:20px;height:20px;margin:1px 0 0;accent-color:var(--ink);flex:none}
+.lnk{border:0;background:none;padding:8px 6px;color:var(--move);font:inherit;font-size:12px;font-weight:600;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
 .est{background:var(--bg);border-radius:14px;padding:10px 12px;display:flex;flex-direction:column;gap:6px;margin-top:-6px}
 .ei{border:0;background:#fff;border-radius:10px;padding:8px 10px;text-align:left;display:flex;flex-direction:column;gap:2px;font-size:13px;width:100%;color:var(--ink)}
 .ei:disabled{opacity:1;cursor:default}
@@ -118,7 +121,7 @@ nav.tab button[aria-current=page]{color:var(--ink);font-weight:600}
 <div id="toast" role="status" aria-live="polite"></div>
 <script>
 {
-const VER='2026-12-15.4';
+const VER='2026-12-15.5';
 const SB='https://zvmfuvwtuxeytnjqxzmi.supabase.co';
 const KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inp2bWZ1dnd0dXhleXRuanF4em1pIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTcyMDMyNDcsImV4cCI6MjExMjc3OTI0N30.hLEiijk3CeG4MKlaUC9o2bEUFUyI7m--AquZrVkc2MY';
 const ERR={TITLE:'내용을 적어 주세요',NOT_FOUND:'이미 지워졌거나 찾을 수 없어요',BAD_TABLE:'잘못된 요청이에요'};
@@ -178,7 +181,9 @@ const IC={
 /* 메뉴 글 → 칼로리 추정 (식약처 음식·원재료성·가공식품 영양성분 데이터) */
 const EST = (() => {
   let F = [], IDX = new Map(), loaded = false;
+  const REM = new Map(); let remote = null, onRemote = null; // 가공식품은 서버에서 이름으로 찾아와요
   const SYN = [['삶은계란', '달걀삶은것'], ['삶은달걀', '달걀삶은것'], ['계란', '달걀'], ['돈카츠', '돈가스'], ['돈까스', '돈가스'], ['카츠', '가스'], ['공기밥', '쌀밥'], ['흰밥', '쌀밥'], ['아아', '아메리카노아이스'], ['따아', '아메리카노핫'], ['양고기', '어린양고기'], ['목살', '목심']];
+  const QALIAS = { '와인': '과실주', '레드와인': '과실주', '화이트와인': '과실주', '막걸리': '탁주', '사케': '청주' };
   const norm = s => String(s || '').toLowerCase().replace(/[\s_\-·ㆍ\/(),.\[\]]+/g, '');
   const grams = s => { const a = []; for (let i = 0; i < s.length - 1; i++) a.push(s.slice(i, i + 2)); return a.length ? a : [s]; };
   function dice(A, B) { const m = new Map(); B.forEach(x => m.set(x, (m.get(x) || 0) + 1)); let h = 0; A.forEach(x => { const c = m.get(x); if (c) { h++; m.set(x, c - 1); } }); return 2 * h / (A.length + B.length); }
@@ -207,13 +212,14 @@ const EST = (() => {
   const ready = () => loaded;
   const size = () => F.length;
   function prep(q) { let Q = norm(q); SYN.forEach(([a, b]) => { if (Q.includes(a) && !Q.includes(b)) Q = Q.replace(a, b); }); return Q.replace(/^(아이스|핫)(.+)$/, '$2$1'); }
-  function rank(Q) {
+  function rank(Q, list) {
     const QB = grams(Q), res = [];
     let cand;
-    if (Q.length < 2) cand = F.keys();
-    else { const set = new Set(); QB.forEach(g => (IDX.get(g) || []).forEach(i => set.add(i))); cand = set; }
-    for (const i of cand) {
-      const f = F[i]; let s;
+    if (list) cand = list;
+    else if (Q.length < 2) cand = F;
+    else { const set = new Set(); QB.forEach(g => (IDX.get(g) || []).forEach(i => set.add(i))); cand = [...set].map(i => F[i]); }
+    for (const f of cand) {
+      let s;
       if (f.N === Q) s = 1.3;
       else if (f.S[0] === Q || (f.K && f.K.includes(Q))) s = 1.15;
       else if (f.S.includes(Q)) s = 0.8;
@@ -227,9 +233,23 @@ const EST = (() => {
     return res.sort((a, b) => b[0] - a[0] || a[1].N.length - b[1].N.length);
   }
   function search(q, n) { return scored(q, n).map(x => x[1]); }
+  function setRemote(fn, cb) { remote = fn; onRemote = cb; }
+  function remoteOf(Q) { // 결과가 있으면 항목 배열, 찾는 중이면 'wait', 못 쓰면 null
+    if (!remote || Q.length < 2) return null;
+    const c = REM.get(Q);
+    if (c) return c.st === 'ok' ? c.fs : c.st === 'wait' ? 'wait' : null;
+    REM.set(Q, { st: 'wait' });
+    remote(Q).then(rows => { REM.set(Q, { st: 'ok', fs: (rows || []).map(mk) }); if (onRemote) onRemote(); })
+      .catch(() => { REM.set(Q, { st: 'err' }); setTimeout(() => REM.delete(Q), 30000); if (onRemote) onRemote(); });
+    return 'wait';
+  }
   function scored(q, n) {
     const Q = prep(q); if (!Q) return [];
     let r = rank(Q);
+    if (!r.length || r[0][0] < 1.25) { const fs = remoteOf(Q); if (Array.isArray(fs)) r = r.concat(rank(Q, fs)); }
+    const A = QALIAS[Q];
+    if (A) { const fs = remoteOf(A); if (Array.isArray(fs)) r = r.concat(rank(A, fs).map(x => [x[0] + 0.1, x[1]])); }
+    const seen = new Set(); r = r.sort((a, b) => b[0] - a[0] || a[1].N.length - b[1].N.length).filter(x => !seen.has(x[1]) && seen.add(x[1]));
     const raw = /회$/.test(Q) ? Q.slice(0, -1) : /^생./.test(Q) ? Q.slice(1) : '';
     if (raw.length >= 1 && (!r.length || r[0][0] < 1.1)) { // 방어회·생연어 → 방어·연어 생것
       const r2 = rank(raw).filter(x => x[1].N.includes('생것'));
@@ -274,7 +294,7 @@ const EST = (() => {
     }
     const unit = u.slice(4);
     if (u.startsWith('pkg:')) {
-      if (f.src === 2 && f.pw > 0 && f.e === 0 && f.pw > f.w * 1.5) return { why: '여러 번 먹을 양이 한 포장에 든 제품이에요. 인분이나 g·ml로 적어 주세요' };
+      if (f.src === 2 && f.pw > 0 && f.e === 0 && f.pw > f.w * 1.5 && unit !== '캔' && unit !== '병') return { why: '여러 번 먹을 양이 한 포장에 든 제품이에요. 인분이나 g·ml로 적어 주세요' };
       if (f.src === 2 && f.pw > 0) return { kcal: f.k * f.pw / 100 * q, basis: `포장 1${unit} ${f.pw}${f.u} 기준` };
       if (f.src === 0 && unit === '줄' && f.e !== 2) return { kcal: f.k * f.w / 100 * q, basis: `1인분 ${f.w}${f.u} 기준`, note: '1줄을 1인분으로 봤어요' };
       return { why: `'${unit}'${josa(unit)} 쓸 수 있는 건 포장 무게가 있는 가공식품뿐이에요. 인분이나 g·ml로 적어 주세요` };
@@ -299,7 +319,11 @@ const EST = (() => {
       if (it.unit.startsWith('bad:')) return missed++, Object.assign(it, { ok: false, why: `'${it.unit.slice(4)}' 단위는 계산하지 않아요. 인분이나 g·ml로 적어 주세요` });
       if (!(it.qty > 0)) return missed++, Object.assign(it, { ok: false, why: '양을 읽지 못했어요' });
       const c = scored(it.name, 8);
-      if (!c.length) return missed++, Object.assign(it, { ok: false, why: '데이터에서 찾지 못했어요' });
+      if (!c.length) {
+        const pq = prep(it.name);
+        if (remoteOf(pq) === 'wait' || (QALIAS[pq] && remoteOf(QALIAS[pq]) === 'wait')) return Object.assign(it, { ok: false, pending: true, why: '가공식품 자료에서 찾는 중이에요' });
+        return missed++, Object.assign(it, { ok: false, why: '데이터에서 찾지 못했어요' });
+      }
       const top = c[0][0]; // 단위가 안 맞아도 한참 덜 비슷한 음식으로 바꾸지는 않아요
       const ok = c.filter(x => x[0] >= top - 0.15).map(x => [x[1], calc(x[1], it)]).filter(x => !x[1].why).slice(0, 5);
       if (!ok.length) return missed++, Object.assign(it, { ok: false, why: calc(c[0][1], it).why });
@@ -310,12 +334,14 @@ const EST = (() => {
     });
     return { items: out, total, matched, missed };
   }
-  return { load, add, ready, size, estimate, search, norm };
+  return { load, add, ready, size, estimate, search, norm, setRemote };
 })();
 
 let foodsP=null,estT=null;
 const getJSON=u=>fetch(u).then(r=>{if(!r.ok)throw new Error(u);return r.json()});
-function loadFoods(){if(!foodsP)foodsP=getJSON('foods.json').then(rows=>{EST.load(rows);getJSON('foods-p.json').then(p=>{EST.add(p);updateEst()}).catch(()=>{})}).catch(()=>{foodsP=null});return foodsP}
+let estT2=null;
+EST.setRemote(q=>rpc('haru_food_search',{p_q:q}),()=>{clearTimeout(estT2);estT2=setTimeout(updateEst,60)});
+function loadFoods(){if(!foodsP)foodsP=getJSON('foods.json').then(EST.load).catch(()=>{foodsP=null});return foodsP}
 function estHTML(){
   const f=st.f;if(!f||f.cat!=='meal')return '';
   const t=(f.cur.title||'').trim();
@@ -326,7 +352,7 @@ function estHTML(){
   else if(!r.matched&&f.cur.kcalAuto){f.cur.kcal='';f.cur.kcalAuto=false}
   const use=r.matched&&!f.cur.kcalAuto&&String(r.total)!==String(f.cur.kcal)?`<button type="button" class="pill s" data-a="estUse" style="min-height:32px">칼로리에 넣기</button>`:'';
   return `<div class="est"><div class="sb"><p style="font-size:14px">${r.matched?`약 <b class="d" style="font-size:20px">${num(r.total)}</b> kcal <span class="sub">(추정)</span>`:'<span class="sub">계산할 수 있는 음식이 아직 없어요</span>'}</p>${use}</div>
-${r.items.map(it=>it.ok?`<button type="button" class="ei" data-a="estAlt" data-k="${esc(EST.norm(it.name))}" ${it.alt>1&&it.direct==null?'':'disabled'}><span class="sb" style="width:100%;align-items:flex-start"><span>${esc(it.raw)} → <b>${esc(it.direct!=null?'직접 적은 값':it.food.n.replace(/_/g,' '))}</b>${it.food.m?` <span class="sub">${esc(it.food.m)}</span>`:''}</span><span class="kc">${num(it.kcal)} kcal</span></span><span class="note">${esc(it.basis)}${it.note?', '+esc(it.note):''}${it.alt>1&&it.direct==null?' · 눌러서 다른 항목 보기':''}</span></button>`:`<p class="ei miss">${esc(it.raw)} → ${esc(it.why)}</p>`).join('')}
+${r.items.map(it=>it.ok?`<button type="button" class="ei" data-a="estAlt" data-k="${esc(EST.norm(it.name))}" ${it.alt>1&&it.direct==null?'':'disabled'}><span class="sb" style="width:100%;align-items:flex-start"><span>${esc(it.raw)} → <b>${esc(it.direct!=null?'직접 적은 값':it.food.n.replace(/_/g,' '))}</b>${it.food.m?` <span class="sub">${esc(it.food.m)}</span>`:''}</span><span class="kc">${num(it.kcal)} kcal</span></span><span class="note">${esc(it.basis)}${it.note?', '+esc(it.note):''}${it.alt>1&&it.direct==null?' · 눌러서 다른 항목 보기':''}</span></button>`:`<p class="ei miss"${it.pending?' style="color:var(--mut)"':''}>${esc(it.raw)} → ${esc(it.why)}</p>`).join('')}
 ${r.missed?`<p class="note" style="color:var(--roseT)">못 찾은 ${r.missed}개는 합계에서 빠졌어요. 포장지나 메뉴판의 kcal를 이름 뒤에 '200kcal'처럼 붙이면 그 값으로 더해요.</p>`:''}<p class="note">식약처 음식·원재료성·가공식품 영양성분 데이터로 계산한 추정치예요.</p></div>`;
 }
 function updateEst(){const box=document.getElementById('est');if(!box||!st.f)return;box.innerHTML=estHTML();const k=document.getElementById('kcalIn');if(k&&k.value!==st.f.cur.kcal)k.value=st.f.cur.kcal}
@@ -350,6 +376,17 @@ async function load(from,to){
 }
 async function ensure(a,b){if(st.data&&st.range&&a>=st.range[0]&&b<=st.range[1])return;await load(add(a,-35),add(b,35))}
 const reload=()=>load(st.range[0],st.range[1]);
+function saveCred(id,pw){try{if(window.PasswordCredential&&navigator.credentials)navigator.credentials.store(new PasswordCredential({id,password:pw,name:id})).catch(()=>{})}catch(e){}}
+let credTried=false;
+function credFill(){
+  if(credTried||st.view!=='login'||st.auth!=='login'||store.get('haru_pwsave')==='0'||!window.PasswordCredential||!navigator.credentials)return;
+  credTried=true;
+  navigator.credentials.get({password:true,mediation:'optional'}).then(c=>{
+    if(!c||c.type!=='password'||st.view!=='login')return;
+    const f=document.querySelector('form[data-form=auth]');if(!f)return;
+    f.nick.value=c.id;if(c.password)f.pass.value=c.password;
+  }).catch(()=>{});
+}
 function signOutLocal(){st.auth='login';st.aerr='';st.token=null;sess.set('haru_t',null);st.data=null;st.range=null;st.view='login';st.sheet=null}
 
 /* ---------- 데이터 계산 ---------- */
@@ -442,6 +479,7 @@ ${ring([{c:'#9AA6FF',done:1},{c:'#F2B33D',done:1},{c:'#E0607E',done:1},{c:'#807A
 <label class="l">닉네임<input class="f" name="nick" autocomplete="username" autocapitalize="off" maxlength="20" required value="${esc(store.get('haru_n')||'')}"></label>
 <label class="l">비밀번호<input class="f" name="pass" type="password" autocomplete="${up?'new-password':'current-password'}" required></label>
 ${up?`<label class="l">비밀번호 확인<input class="f" name="pass2" type="password" autocomplete="new-password" required></label><p class="note">닉네임과 비밀번호를 잊으면 찾을 방법이 없어요. 따로 적어 두세요.</p>`:''}
+<label class="ck"><input type="checkbox" name="save" ${store.get('haru_pwsave')!=='0'?'checked':''}><span>비밀번호 저장<span class="note" style="display:block">휴대폰·브라우저의 비밀번호 관리자에 저장해요</span></span></label>
 ${st.aerr?`<p class="err" role="alert">${esc(st.aerr)}</p>`:''}
 <button class="btn big" type="submit" ${st.busy?'disabled':''}>${up?'계정 만들고 시작하기':'로그인'}</button>
 <p class="row note" style="justify-content:center">${IC.lock}내 기록은 내 계정에서만 보여요</p>
@@ -478,7 +516,7 @@ function vHome(){
   rows.forEach(r=>{h+=vRow(r,d,fut)});
   h+=`</section>`;
   if(!fut)h+=`<button type="button" class="btn big" data-a="eve" style="margin-top:8px">하루 마무리하기</button>`;
-  return h+`</div>`+tabs();
+  return h+`<p class="row note" style="justify-content:center;gap:4px;margin:20px 0 4px">${esc(st.nick||'')}님으로 로그인 중<button type="button" class="lnk" data-a="logout">로그아웃</button></p></div>`+tabs();
 }
 function doneBox(l){
   return `<button type="button" class="dn" data-a="logEdit" data-id="${l.id}" style="background:${isMeal(l)?'var(--foodS)':'var(--moveS)'}" aria-label="${esc(text(l))} 기록 고치기">${IC.check(isMeal(l)?'#8A5A00':'#3446D3')}<span class="grow" style="font-weight:500">${esc(text(l))}</span>${l.extra?`<span class="tag" style="background:#fff;color:${isMeal(l)?'#8A5A00':'#3446D3'}">추가</span>`:''}<span class="kc">${l.kcal!=null?num(l.kcal)+' kcal':''}</span></button>`;
@@ -755,6 +793,7 @@ function render(){
   else if(st.view==='stats')h=vStats();
   else{st.view='home';h=vHome()}
   app.innerHTML=h;sheetEl.innerHTML=vSheet();
+  if(st.view==='login')credFill();
 }
 function go(v){st.view=v;st.sheet=null;try{history.pushState({v},'')}catch(e){}render();window.scrollTo(0,0)}
 function home(){st.f=null;st.sheet=null;if(history.state&&history.state.v&&history.state.v!=='home'){history.back()}else{st.view='home';render()}}
@@ -777,7 +816,7 @@ const A={
   acct:()=>{st.sheet={k:'acct'};render()},
   acctDelAsk:()=>{st.sheet.del=true;render()},
   acctDel:()=>busy(async()=>{const pw=(sheetEl.querySelector('[data-s=pw]')||{}).value||'';const r=await call('haru_delete_account',{p_password:pw});if(r&&r.error){toast('비밀번호가 맞지 않아요');return}store.set('haru_n',null);signOutLocal();render();toast('계정과 기록을 모두 지웠어요')}),
-  logout:async()=>{try{await call('haru_logout')}catch(e){}signOutLocal();render()},
+  logout:async()=>{try{await call('haru_logout')}catch(e){}try{navigator.credentials&&navigator.credentials.preventSilentAccess&&navigator.credentials.preventSilentAccess().catch(()=>{})}catch(e){}signOutLocal();credTried=true;render();toast('로그아웃했어요')},
   shClose:()=>{st.sheet=null;render()},
   shBg:(b,el,ev)=>{if(ev.target===el){st.sheet=null;render()}},
   newRec:b=>{st.sheet=null;openRec(b.c,b.m,b.d||st.sel)},
@@ -861,13 +900,13 @@ document.addEventListener('change',async ev=>{
 document.addEventListener('submit',async ev=>{
   const fm=ev.target,k=fm.dataset.form;if(!k)return;ev.preventDefault();
   if(k==='auth'){
-    const nick=fm.nick.value.trim(),pass=fm.pass.value,up=st.auth==='signup';
+    const nick=fm.nick.value.trim(),pass=fm.pass.value,up=st.auth==='signup',save=!!(fm.save&&fm.save.checked);store.set('haru_pwsave',save?'1':'0');
     if(up&&fm.pass2&&fm.pass2.value!==pass){st.aerr='비밀번호 확인이 맞지 않아요';render();return}
     if(!nick||!pass){st.aerr='닉네임과 비밀번호를 넣어 주세요';render();return}
     st.busy=true;st.aerr='';render();
     try{const r=await rpc(up?'haru_signup':'haru_login',{p_nickname:nick,p_password:pass});
       if(r&&r.error){st.aerr=AERR[r.error]||'다시 시도해 주세요';return}
-      st.token=r.token;st.nick=r.nickname;sess.set('haru_t',r.token);store.set('haru_n',r.nickname);
+      st.token=r.token;st.nick=r.nickname;sess.set('haru_t',r.token);store.set('haru_n',r.nickname);if(save)saveCred(r.nickname,pass);
       st.sel=today();await ensure(monday(st.sel),add(monday(st.sel),13));st.view='home';try{history.replaceState({v:'home'},'')}catch(e){}
       if(up)toast('환영해요, '+r.nickname+'님');
     }catch(e){st.aerr=e.message}finally{st.busy=false;render()}
