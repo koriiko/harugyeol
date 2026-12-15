@@ -63,6 +63,12 @@ function itemsOf(j) {
   if (it && !Array.isArray(it)) it = [it];
   return { items: it || [], total: Number(b.totalCount || 0) };
 }
+function xmlError(t) {
+  if (!/^\s*</.test(t)) return '';
+  const g = n => { const m = t.match(new RegExp('<' + n + '>([^<]*)</' + n + '>')); return m ? m[1] : ''; };
+  return [g('returnReasonCode') || g('resultCode'), g('errMsg') || g('resultMsg'), g('returnAuthMsg')].filter(Boolean).join(' ');
+}
+const mask = t => key ? String(t).split(key).join('***') : String(t);
 function apiError(j) {
   const h = j && (j.response && j.response.header);
   if (h && h.resultCode && h.resultCode !== '00') return `${h.resultCode} ${h.resultMsg || ''}`.trim();
@@ -75,15 +81,21 @@ async function page(no, n) {
   let last = '';
   for (let t = 0; t < 4; t++) {
     try {
-      const r = await fetch(u);
+      let r;
+      try { r = await fetch(u); } catch (e) { last = '브라우저가 응답을 받지 못했어요(네트워크 또는 접근 차단): ' + (e.message || e); await sleep(800 * (t + 1)); continue; }
       const txt = await r.text();
-      let j; try { j = JSON.parse(txt); } catch (e) { last = '응답을 읽지 못했어요: ' + txt.slice(0, 120); await sleep(800 * (t + 1)); continue; }
+      let j; try { j = JSON.parse(txt); } catch (e) {
+        const xe = xmlError(txt);
+        last = xe ? xe : `HTTP ${r.status} · 응답을 읽지 못했어요: ${txt.replace(/\s+/g, ' ').slice(0, 160)}`;
+        if (/SERVICE_KEY|등록되지 않은|접근거부|DEADLINE|LIMITED|ACCESS_DENIED|PERMISSION/.test(last)) throw new Error(last);
+        await sleep(800 * (t + 1)); continue;
+      }
       const e = apiError(j); if (e) { last = e; if (/SERVICE_KEY|등록되지 않은|접근거부|LIMITED|30|31|32|22/.test(e)) throw new Error(e); await sleep(800 * (t + 1)); continue; }
       const d = itemsOf(j); if (d) return d;
-      last = '응답 형식이 예상과 달라요';
-    } catch (e) { last = String(e.message || e); if (/SERVICE_KEY|등록되지 않은|접근거부|LIMITED/.test(last)) break; await sleep(800 * (t + 1)); }
+      last = '응답 형식이 예상과 달라요: ' + txt.replace(/\s+/g, ' ').slice(0, 160);
+    } catch (e) { last = String(e.message || e); if (/SERVICE_KEY|등록되지 않은|접근거부|DEADLINE|LIMITED|ACCESS_DENIED|PERMISSION/.test(last)) break; await sleep(800 * (t + 1)); }
   }
-  throw new Error(last || '요청이 실패했어요');
+  throw new Error(mask(last || '요청이 실패했어요'));
 }
 const esc = v => { const s = v == null ? '' : String(v); return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
 function addRows(items) {
@@ -101,10 +113,10 @@ async function run() {
   try {
     if (!pages) {
       log('전체 건수를 확인하는 중…');
-      let first;
-      for (const n of [1000, 500, 100]) { try { first = await page(1, n); rows = n; break; } catch (e) { if (/SERVICE_KEY|등록되지 않은|접근거부|LIMITED/.test(e.message)) throw e; } }
+      let first, firstErr = '';
+      for (const n of [1000, 500, 100]) { log(`첫 쪽을 ${n}건 단위로 요청하는 중…`); try { first = await page(1, n); rows = n; break; } catch (e) { firstErr = e.message; if (/SERVICE_KEY|등록되지 않은|접근거부|DEADLINE|LIMITED|ACCESS_DENIED|PERMISSION/.test(e.message)) throw e; } }
       if (first && first.items.length && first.items.length < Math.min(rows, first.total)) { rows = first.items.length; first = await page(1, rows); } // 서버가 한 쪽 건수를 줄여 보내면 그 크기에 맞춰요
-      if (!first) throw new Error('첫 쪽을 받지 못했어요');
+      if (!first) throw new Error('첫 쪽을 받지 못했어요. 마지막 응답: ' + firstErr);
       total = first.total; pages = Math.ceil(total / rows);
       addRows(first.items); next = 2; show();
     }
@@ -116,8 +128,9 @@ async function run() {
     }
     await finish();
   } catch (e) {
-    const m = String(e.message || e);
-    fail(/SERVICE_KEY|등록되지 않은/.test(m) ? `인증키를 확인해 주세요. (${m})` : /LIMITED|30|31|32|22/.test(m) && /LIMIT|초과/.test(m) ? `오늘 쓸 수 있는 요청 수를 넘었어요. 내일 이어서 받아 주세요. (${m})` : `${next}쪽에서 멈췄어요. (${m})`);
+    const m = mask(e.message || e);
+    log('');
+    fail(/SERVICE_KEY_IS_NOT_REGISTERED|등록되지 않은/.test(m) ? `공공데이터포털이 아직 이 키를 모른다고 해요. 활용신청 직후라면 키가 반영되기까지 시간이 걸릴 수 있으니 잠시 뒤 다시 해 주세요. (${m})` : /SERVICE_KEY/.test(m) ? `인증키를 확인해 주세요. (${m})` : /LIMITED|30|31|32|22/.test(m) && /LIMIT|초과/.test(m) ? `오늘 쓸 수 있는 요청 수를 넘었어요. 내일 이어서 받아 주세요. (${m})` : `${next}쪽에서 멈췄어요. ${m}`);
     if (pages) $('resume').hidden = false;
     $('go').disabled = false;
   } finally { busy = false; }
