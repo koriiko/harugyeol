@@ -90,7 +90,9 @@ textarea.f{height:96px;padding:12px 14px;resize:vertical;line-height:1.5}
 .note{font-size:12px;color:var(--mut);line-height:1.55}
 .pwsave{display:flex;align-items:flex-start;gap:10px;font-size:14px;font-weight:500;cursor:pointer}
 .pwsave input{width:20px;height:20px;margin:1px 0 0;accent-color:var(--ink);flex:none}
-.lnk{border:0;background:none;padding:8px 6px;color:var(--move);font:inherit;font-size:12px;font-weight:600;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.flnk{border:0;background:none;padding:8px 6px;color:var(--move);font:inherit;font-size:12px;font-weight:600;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.ntf{display:flex;flex-direction:column;gap:10px;background:#fff;border-radius:16px;padding:14px}
+.ntf .sw{font-weight:600}
 .est{background:var(--bg);border-radius:14px;padding:10px 12px;display:flex;flex-direction:column;gap:6px;margin-top:-6px}
 .ei{border:0;background:#fff;border-radius:10px;padding:8px 10px;text-align:left;display:flex;flex-direction:column;gap:2px;font-size:13px;width:100%;color:var(--ink)}
 .ei:disabled{opacity:1;cursor:default}
@@ -121,7 +123,7 @@ nav.tab button[aria-current=page]{color:var(--ink);font-weight:600}
 <div id="toast" role="status" aria-live="polite"></div>
 <script>
 {
-const VER='2026-12-15.7';
+const VER='2026-12-15.8';
 const SB='https://zvmfuvwtuxeytnjqxzmi.supabase.co';
 const KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inp2bWZ1dnd0dXhleXRuanF4em1pIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTcyMDMyNDcsImV4cCI6MjExMjc3OTI0N30.hLEiijk3CeG4MKlaUC9o2bEUFUyI7m--AquZrVkc2MY';
 const ERR={TITLE:'내용을 적어 주세요',NOT_FOUND:'이미 지워졌거나 찾을 수 없어요',BAD_TABLE:'잘못된 요청이에요'};
@@ -387,6 +389,35 @@ function credFill(){
     f.nick.value=c.id;if(c.password)f.pass.value=c.password;
   }).catch(()=>{});
 }
+/* ---------- 알림 ---------- */
+const FN_PUSH=SB+'/functions/v1/haru-push';
+const fnPush=b=>fetch(FN_PUSH,{method:'POST',headers:{apikey:KEY,Authorization:'Bearer '+KEY,'Content-Type':'application/json'},body:JSON.stringify(b)}).then(async r=>{let j={};try{j=await r.json()}catch(e){}return j});
+const isIOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+function pushSupport(){if('serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window)return 'ok';return isIOS?'ios':'no'}
+function swReady(ms){if(!('serviceWorker' in navigator))return Promise.resolve(null);return Promise.race([navigator.serviceWorker.ready,new Promise(r=>setTimeout(()=>r(null),ms||6000))])}
+const u8=s=>{s=String(s).replace(/-/g,'+').replace(/_/g,'/');while(s.length%4)s+='=';const b=atob(s),o=new Uint8Array(b.length);for(let i=0;i<b.length;i++)o[i]=b.charCodeAt(i);return o};
+function sameKey(sub,pub){try{const k=sub.options&&sub.options.applicationServerKey;if(!k)return true;const a=new Uint8Array(k),b=u8(pub);return a.length===b.length&&a.every((x,i)=>x===b[i])}catch(e){return true}}
+async function mySub(){if(pushSupport()!=='ok')return null;const reg=await swReady(3000);return reg?reg.pushManager.getSubscription():null}
+async function ntfLoad(){
+  const sup=pushSupport();st.ntf={sup,loading:true,time:(st.ntf&&st.ntf.time)||'21:30',on:false,perm:sup==='ok'?Notification.permission:'default'};render();
+  let set=null;try{set=await call('haru_push_settings')}catch(e){}
+  let sub=null;try{sub=await mySub()}catch(e){}
+  st.ntf=Object.assign(st.ntf,{loading:false,time:(set&&set.time)||st.ntf.time,on:!!(set&&set.on&&sub&&(set.endpoints||[]).includes(sub.endpoint))});
+  if(st.sheet&&st.sheet.k==='acct')render();
+}
+function ntfHTML(){
+  const n=st.ntf||{sup:pushSupport(),loading:true,time:'21:30'};
+  let h=`<section class="ntf" aria-label="하루 알림"><p style="font-weight:600">하루 알림</p>`;
+  if(n.sup==='ios')return h+`<p class="note" style="font-size:13px">아이폰은 하루결을 홈 화면에 추가해서 열었을 때만 알림을 받을 수 있어요. Safari 아래쪽 공유 버튼 → '홈 화면에 추가'를 누른 뒤, 홈 화면의 하루결에서 알림을 켜 주세요.</p></section>`;
+  if(n.sup==='no')return h+`<p class="note" style="font-size:13px">이 브라우저는 알림을 받을 수 없어요. 크롬이나 사파리 최신 버전에서 열어 주세요.</p></section>`;
+  h+=`<button type="button" class="sw" role="switch" aria-checked="${!!n.on}" data-a="ntfToggle" ${n.loading?'disabled':''}>이 기기로 매일 알림 받기<i></i></button>`;
+  h+=`<label class="l">알림 시각<input class="f" type="time" data-ntf="time" value="${esc(n.time||'21:30')}"></label>`;
+  h+=`<p class="note">매일 이 시각에 '오늘 ${esc(st.nick)}님의 하루결이 궁금해요' 알림이 와요.</p>`;
+  if(n.perm==='denied')h+=`<p class="err" role="alert">알림이 차단돼 있어요. 휴대폰 설정(또는 브라우저 사이트 설정)에서 하루결 알림을 허용한 뒤 다시 켜 주세요.</p>`;
+  if(n.on)h+=`<button type="button" class="btn o" data-a="ntfTest">테스트 알림 보내기</button>`;
+  return h+`</section>`;
+}
+async function ntfSave(time){const sub=await mySub();const r=await call('haru_push_save',{p_sub:sub?sub.toJSON():null,p_time:time,p_on:null});st.ntf.time=r.time;return r}
 function signOutLocal(){st.auth='login';st.aerr='';st.token=null;sess.set('haru_t',null);st.data=null;st.range=null;st.view='login';st.sheet=null}
 
 /* ---------- 데이터 계산 ---------- */
@@ -516,7 +547,7 @@ function vHome(){
   rows.forEach(r=>{h+=vRow(r,d,fut)});
   h+=`</section>`;
   if(!fut)h+=`<button type="button" class="btn big" data-a="eve" style="margin-top:8px">하루 마무리하기</button>`;
-  return h+`<p class="row note" style="justify-content:center;gap:4px;margin:20px 0 4px">${esc(st.nick||'')}님으로 로그인 중<button type="button" class="lnk" data-a="logout">로그아웃</button></p></div>`+tabs();
+  return h+`<p class="row note" style="justify-content:center;gap:4px;margin:20px 0 4px">${esc(st.nick||'')}님으로 로그인 중<button type="button" class="flnk" data-a="acct">알림 설정</button><button type="button" class="flnk" data-a="logout">로그아웃</button></p></div>`+tabs();
 }
 function doneBox(l){
   return `<button type="button" class="dn" data-a="logEdit" data-id="${l.id}" style="background:${isMeal(l)?'var(--foodS)':'var(--moveS)'}" aria-label="${esc(text(l))} 기록 고치기">${IC.check(isMeal(l)?'#8A5A00':'#3446D3')}<span class="grow" style="font-weight:500">${esc(text(l))}</span>${l.extra?`<span class="tag" style="background:#fff;color:${isMeal(l)?'#8A5A00':'#3446D3'}">추가</span>`:''}<span class="kc">${l.kcal!=null?num(l.kcal)+' kcal':''}</span></button>`;
@@ -776,7 +807,7 @@ ${fut?`<p class="note">실행은 그날이 되면 기록할 수 있어요.</p>`:
     if(s.confirm)b+=`<p style="font-size:14px">${s.confirm==='all'?'반복 계획 전체를 지울까요? 지난 실행 기록은 남아요.':'이 계획을 지울까요?'}</p><div class="two"><button type="button" class="btn o" data-a="shClose">취소</button><button type="button" class="btn red o" data-a="planDel">지우기</button></div>`;
     else b+=`<button type="button" class="btn o" data-a="planEdit">고치기</button><button type="button" class="btn o" data-a="moveAsk">다른 날로 옮기기</button>${p.repeat_weekly?`<button type="button" class="btn o" data-a="planSkip">이날만 빼기</button><button type="button" class="btn o red" data-a="delAsk" data-v="all">반복 전체 지우기</button>`:`<button type="button" class="btn o red" data-a="delAsk" data-v="one">지우기</button>`}`}
   if(s.k==='move'){b=`<h3>다른 날로 옮기기</h3><label class="l">옮길 날짜<input class="f" type="date" data-s="to" value="${s.to}"></label><button type="button" class="btn" data-a="planMove">옮기기</button>`}
-  if(s.k==='acct'){b=`<h3>${esc(st.nick)}</h3><p class="sub">닉네임으로 로그인한 계정이에요.</p><button type="button" class="btn o" data-a="logout">로그아웃</button>${s.del?`<label class="l">계정을 지우려면 비밀번호를 넣어 주세요. 모든 기록이 사라지고 되돌릴 수 없어요.<input class="f" type="password" data-s="pw" autocomplete="current-password"></label><button type="button" class="btn o red" data-a="acctDel">계정과 기록 모두 지우기</button>`:`<button type="button" class="lnk" data-a="acctDelAsk" style="align-self:center">계정 지우기</button>`}`}
+  if(s.k==='acct'){b=`<h3>${esc(st.nick)}</h3><p class="sub">닉네임으로 로그인한 계정이에요.</p>${ntfHTML()}<button type="button" class="btn o" data-a="logout">로그아웃</button>${s.del?`<label class="l">계정을 지우려면 비밀번호를 넣어 주세요. 모든 기록이 사라지고 되돌릴 수 없어요.<input class="f" type="password" data-s="pw" autocomplete="current-password"></label><button type="button" class="btn o red" data-a="acctDel">계정과 기록 모두 지우기</button>`:`<button type="button" class="lnk" data-a="acctDelAsk" style="align-self:center">계정 지우기</button>`}`}
   return `<div class="bg" data-a="shBg"><div class="sh" role="dialog" aria-modal="true">${b}<button type="button" class="btn ds" data-a="shClose">닫기</button></div></div>`;
 }
 
@@ -813,10 +844,31 @@ const A={
   pick:async b=>{st.sel=b.d;await ensure(monday(b.d),add(monday(b.d),6));if(b.home){st.f=null;home();return}render()},
   wk:async b=>{st.sel=add(st.sel,+b.n);await ensure(monday(st.sel),add(monday(st.sel),6));render()},
   addMenu:b=>{st.sheet={k:'add',d:b.d||st.sel};render()},
-  acct:()=>{st.sheet={k:'acct'};render()},
+  acct:()=>{st.sheet={k:'acct'};render();ntfLoad()},
+  ntfToggle:()=>busy(async()=>{
+    const n=st.ntf;if(!n||n.sup!=='ok')return;
+    const timeEl=sheetEl.querySelector('[data-ntf=time]');const time=(timeEl&&timeEl.value)||n.time||'21:30';
+    try{
+      if(n.on){const sub=await mySub();if(sub){await call('haru_push_off',{p_endpoint:sub.endpoint});try{await sub.unsubscribe()}catch(e){}}n.on=false;render();toast('이 기기 알림을 껐어요');return}
+      const perm=await Notification.requestPermission();n.perm=perm;if(perm!=='granted'){render();return}
+      const reg=await swReady();if(!reg)throw new Error('알림을 준비하지 못했어요. 앱을 다시 열어 주세요');
+      let pub=null;try{pub=await rpc('haru_push_pubkey',{})}catch(e){}if(!pub)pub=(await fnPush({action:'pubkey'})).pub;if(!pub)throw new Error('알림 서버에 연결하지 못했어요');
+      let sub=await reg.pushManager.getSubscription();if(sub&&!sameKey(sub,pub)){try{await sub.unsubscribe()}catch(e){}sub=null}
+      if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:u8(pub)});
+      const r=await call('haru_push_save',{p_sub:sub.toJSON(),p_time:time,p_on:true});
+      n.on=true;n.time=r.time;render();toast(`매일 ${r.time}에 알림을 보낼게요`);
+    }catch(e){toast(e.message||'알림을 켜지 못했어요')}
+  }),
+  ntfTest:()=>busy(async()=>{
+    const j=await fnPush({action:'test',token:st.token});
+    if(j.error==='NO_DEVICE'){toast('알림을 받을 기기가 없어요. 알림을 다시 켜 주세요');return}
+    if(j.error){toast('테스트 알림을 보내지 못했어요');return}
+    const bad=(j.result||[]).filter(x=>!(x.status>=200&&x.status<300));
+    toast(bad.length?`일부 기기에 보내지 못했어요 (${bad.map(x=>x.status).join(', ')})`:'테스트 알림을 보냈어요. 곧 도착해요');
+  }),
   acctDelAsk:()=>{st.sheet.del=true;render()},
   acctDel:()=>busy(async()=>{const pw=(sheetEl.querySelector('[data-s=pw]')||{}).value||'';const r=await call('haru_delete_account',{p_password:pw});if(r&&r.error){toast('비밀번호가 맞지 않아요');return}store.set('haru_n',null);signOutLocal();render();toast('계정과 기록을 모두 지웠어요')}),
-  logout:async()=>{try{await call('haru_logout')}catch(e){}try{navigator.credentials&&navigator.credentials.preventSilentAccess&&navigator.credentials.preventSilentAccess().catch(()=>{})}catch(e){}signOutLocal();credTried=true;render();toast('로그아웃했어요')},
+  logout:async()=>{try{const sub=await mySub();if(sub){await call('haru_push_off',{p_endpoint:sub.endpoint});await sub.unsubscribe()}}catch(e){}try{await call('haru_logout')}catch(e){}try{navigator.credentials&&navigator.credentials.preventSilentAccess&&navigator.credentials.preventSilentAccess().catch(()=>{})}catch(e){}signOutLocal();credTried=true;render();toast('로그아웃했어요')},
   shClose:()=>{st.sheet=null;render()},
   shBg:(b,el,ev)=>{if(ev.target===el){st.sheet=null;render()}},
   newRec:b=>{st.sheet=null;openRec(b.c,b.m,b.d||st.sel)},
@@ -895,6 +947,7 @@ document.addEventListener('input',ev=>{
 });
 document.addEventListener('change',async ev=>{
   const t=ev.target;
+  if(t.dataset.ntf==='time'&&st.ntf){st.ntf.time=t.value;if(st.ntf.on&&t.value){try{const r=await ntfSave(t.value);toast(`알림 시각을 ${r.time}으로 바꿨어요`)}catch(e){toast('시각을 바꾸지 못했어요')}}return}
   if(t.dataset.f&&st.f&&t.dataset.r){setPath(st.f,t.dataset.f,t.value);if(st.f.kind==='ev'&&st.f.end<st.f.start)st.f.end=st.f.start;try{if(st.f.kind==='rec'){await ensure(t.value,t.value);autoSub()}}catch(e){}render()}
 });
 document.addEventListener('submit',async ev=>{
@@ -915,6 +968,7 @@ document.addEventListener('submit',async ev=>{
 });
 
 /* ---------- 시작 ---------- */
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 (async()=>{
   try{history.replaceState({v:'home'},'')}catch(e){}
   const old=store.get('haru_t');if(old){store.set('haru_t',null);rpc('haru_logout',{p_token:old}).catch(()=>{})}
