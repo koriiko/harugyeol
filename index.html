@@ -130,7 +130,7 @@ nav.tab button[aria-current=page]{color:var(--ink);font-weight:600}
 <div id="toast" role="status" aria-live="polite"></div>
 <script>
 {
-const VER='2026-12-15.24';
+const VER='2026-12-15.25';
 const SB='https://zvmfuvwtuxeytnjqxzmi.supabase.co';
 const KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inp2bWZ1dnd0dXhleXRuanF4em1pIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTcyMDMyNDcsImV4cCI6MjExMjc3OTI0N30.hLEiijk3CeG4MKlaUC9o2bEUFUyI7m--AquZrVkc2MY';
 const ERR={TITLE:'내용을 적어 주세요',NOT_FOUND:'이미 지워졌거나 찾을 수 없어요',BAD_TABLE:'잘못된 요청이에요'};
@@ -563,6 +563,7 @@ function ring(segs,size,r){
   return `<svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" aria-hidden="true">${s}</svg>`;
 }
 // 섭취(노랑)·운동(파랑) 칼로리 비율 고리
+const SPROUT='<svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="#6CCBB8" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21v-9"/><path d="M12 13.5C12 10 9.5 7.5 6 7.5H4.5V9c0 3.3 2.7 5.5 6 5.5H12z" fill="#6CCBB8" fill-opacity=".28"/><path d="M12 11.5C12 8 14.5 5 18 5h1.5v1.5c0 3.3-2.7 6-6 6H12z" fill="#6CCBB8" fill-opacity=".28"/></svg>';
 function ringRatio(a,b,size,r){
   const c=size/2,t=a+b,P=x=>[c+r*Math.sin(x*Math.PI/180),c-r*Math.cos(x*Math.PI/180)],Y='#F2B33D',B='#9AA6FF';
   const full=col=>`<circle cx="${c}" cy="${c}" r="${r}" fill="none" stroke="${col}" stroke-width="12"/>`;
@@ -630,7 +631,7 @@ function vHome(){
 <nav class="strip" aria-label="날짜 선택">${strip(d,'pick')}</nav>
 <section class="dark" aria-label="요약"><div class="row" style="gap:20px">
 <div style="position:relative;width:140px;height:140px;flex:none" role="img" aria-label="섭취 ${num(rA)} kcal, 운동 ${num(rB)} kcal">${ringRatio(rA,rB,140,58)}
-<div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center">${rA+rB?`<span class="d" style="font-size:30px;font-weight:600;line-height:1;white-space:nowrap"><span style="color:#F2B33D">${pA}</span><span style="color:var(--onM);font-size:22px;padding:0 3px">:</span><span style="color:#9AA6FF">${100-pA}</span></span><span style="font-size:12px;color:var(--onM);margin-top:6px">섭취 : 운동</span>`:`<span class="d" style="font-size:30px;font-weight:600;line-height:1;color:var(--onM)">–</span>${fut?'':`<span style="font-size:12px;color:var(--onM);margin-top:6px">기록 전</span>`}`}</div></div>
+<div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center">${rA+rB?`<span class="d" style="font-size:30px;font-weight:600;line-height:1;white-space:nowrap"><span style="color:#F2B33D">${pA}</span><span style="color:var(--onM);font-size:22px;padding:0 3px">:</span><span style="color:#9AA6FF">${100-pA}</span></span><span style="font-size:12px;color:var(--onM);margin-top:6px">섭취 : 운동</span>`:`${SPROUT}${fut?'':`<span style="font-size:12px;color:var(--onM);margin-top:6px">기록 전</span>`}`}</div></div>
 <div class="col" style="gap:8px">
 <div><p style="font-size:12px;font-weight:600;color:#F2B33D">${fut?'섭취 계획':'섭취 (예상)'}</p><p style="white-space:nowrap"><span class="d" style="font-size:24px;font-weight:600">${num(fut?pK:inK)}</span><span style="font-size:12px;color:var(--onM)">${!fut&&pK?' / '+num(pK):''} kcal</span></p></div>
 <div><p style="font-size:12px;font-weight:600;color:#9AA6FF">${fut?'운동 계획':'운동'}</p><p style="white-space:nowrap"><span class="d" style="font-size:24px;font-weight:600">${(fut?pOut:outK)?'−'+num(fut?pOut:outK):'0'}</span><span style="font-size:12px;color:var(--onM)"> kcal</span></p></div>
