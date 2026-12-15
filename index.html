@@ -132,7 +132,7 @@ nav.tab button[aria-current=page]{color:var(--ink);font-weight:600}
 <div id="toast" role="status" aria-live="polite"></div>
 <script>
 {
-const VER='2026-12-15.30';
+const VER='2026-12-15.33';
 const SB='https://zvmfuvwtuxeytnjqxzmi.supabase.co';
 const KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inp2bWZ1dnd0dXhleXRuanF4em1pIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTcyMDMyNDcsImV4cCI6MjExMjc3OTI0N30.hLEiijk3CeG4MKlaUC9o2bEUFUyI7m--AquZrVkc2MY';
 const ERR={TITLE:'내용을 적어 주세요',NOT_FOUND:'이미 지워졌거나 찾을 수 없어요',BAD_TABLE:'잘못된 요청이에요'};
@@ -648,7 +648,9 @@ function vHome(){
   if(!rows.length)h+=`<div class="card" style="align-items:flex-start"><p style="font-size:14px">${fut?'이날 세운 계획이 아직 없어요.':'아직 계획도 기록도 없어요.'}</p><div class="two" style="width:100%"><button type="button" class="btn sm o" data-a="newRec" data-c="meal" data-m="plan">식단 계획</button><button type="button" class="btn sm o" data-a="newRec" data-c="workout" data-m="plan">운동 계획</button></div>${fut?'':`<button type="button" class="lnk" data-a="addMenu">계획 없이 바로 기록하기</button>`}</div>`;
   rows.forEach(r=>{h+=vRow(r,d,fut)});
   h+=`</section>`;
-  if(!fut)h+=`<button type="button" class="btn big" data-a="eve" style="margin-top:8px">하루 마무리하기</button>`;
+  const td=fut?null:D().days.find(x=>x.date===d&&((x.feedback||'').trim()||(x.resolution||'').trim()));
+  if(td)h+=`<section class="card" style="gap:10px;margin-top:8px"><div class="sb"><h3>${d===today()?'오늘의 돌아보기':md(d)+' 돌아보기'}</h3><button type="button" class="pill s" data-a="eve">고치기</button></div>${(td.feedback||'').trim()?`<p style="font-size:15px;line-height:1.6;white-space:pre-wrap">${esc(td.feedback.trim())}</p>`:''}${(td.resolution||'').trim()?`<p class="row" style="gap:8px;font-size:14px;align-items:flex-start"><span class="tag" style="flex:none;background:var(--bg);color:var(--ink)">다음 날 다짐</span><span>${esc(td.resolution.trim())}</span></p>`:''}</section>`;
+  else if(!fut)h+=`<button type="button" class="btn big" data-a="eve" style="margin-top:8px">하루 마무리하기</button>`;
   return h+`<p class="row note" style="justify-content:center;gap:4px;margin:20px 0 4px">${esc(st.nick||'')}님으로 로그인 중<button type="button" class="flnk" data-a="acct">알림 설정</button><button type="button" class="flnk" data-a="logout">로그아웃</button></p>${CREDIT}</div>`+tabs();
 }
 function doneBox(l){
@@ -875,7 +877,7 @@ ${pr.length?`<div class="qs" style="gap:6px">${pr.map(r=>{const ch=r.logs.length
 <label class="l">한 줄 돌아보기<textarea class="f" data-f="fb" maxlength="300" placeholder="오늘 어땠나요?">${esc(f.fb)}</textarea></label>
 <label class="l">내일의 다짐<input class="f dsh" data-f="res" maxlength="80" placeholder="내일 아침 화면에 다시 보여 드려요" value="${esc(f.res)}"></label>`;
   const np=occ(nx),ne=eventsOn(nx);
-  h+=`<section class="card"><div class="sb"><h3>내일 계획</h3><span class="sub">${full(nx)}</span></div>${np.length||ne.length?`<ul style="list-style:none;margin:0;padding:10px 12px;border-radius:14px;border:1.5px dashed var(--dash);display:flex;flex-direction:column;gap:6px">${[...np.map(p=>({time:p.time,x:text(p),r:p.repeat_weekly?'매주 반복':''})),...ne.map(e=>({time:e.all_day?'':e.start_time,x:e.title,r:'일정'}))].sort(byTime).map(o=>`<li class="row" style="font-size:14px;gap:10px"><span class="d" style="width:44px;font-weight:600;flex:none">${esc(o.time||'')}</span><span class="grow">${esc(o.x)}</span>${o.r?`<span style="font-size:12px;font-weight:600;color:${o.r==='일정'?'var(--mut)':'var(--move)'}">${o.r}</span>`:''}</li>`).join('')}</ul>`:`<p class="sub">아직 내일 계획이 없어요.</p>`}<div class="two"><button type="button" class="btn sm o" data-a="pick" data-d="${nx}" data-home="1">내일 화면 보기</button><button type="button" class="btn sm ds" data-a="addMenu" data-d="${nx}">${IC.plus}계획 추가</button></div></section>
+  h+=`<section class="card"><div class="sb"><h3>내일 계획</h3><span class="sub">${full(nx)}</span></div>${np.length||ne.length?`<ul style="list-style:none;margin:0;padding:10px 12px;border-radius:14px;border:1.5px dashed var(--dash);display:flex;flex-direction:column;gap:6px">${[...np.map(p=>({time:p.time,x:text(p),r:p.repeat_weekly?'매주 반복':''})),...ne.map(e=>({time:e.all_day?'':e.start_time,x:e.title,r:'일정'}))].sort(byTime).map(o=>`<li class="row" style="font-size:14px;gap:10px"><span class="d" style="width:44px;font-weight:600;flex:none">${esc(o.time||'')}</span><span class="grow">${esc(o.x)}</span>${o.r?`<span style="font-size:12px;font-weight:600;color:${o.r==='일정'?'var(--mut)':'var(--move)'}">${o.r}</span>`:''}</li>`).join('')}</ul>`:`<p class="sub">아직 내일 계획이 없어요.</p>`}<div class="two"><button type="button" class="btn sm o" data-a="eveTomorrow" data-d="${nx}">내일 화면 보기</button><button type="button" class="btn sm ds" data-a="eveAdd" data-d="${nx}">${IC.plus}계획 추가</button></div></section>
 <button type="button" class="btn big" data-a="eveSave" ${st.busy?'disabled':''}>마무리 저장하기</button></div>`;
   return h;
 }
@@ -938,9 +940,14 @@ function render(){
   app.innerHTML=h;sheetEl.innerHTML=vSheet();
   if(st.view==='login')credFill();
 }
+/* 하루 마무리: 적던 내용은 화면을 떠나도 남아 있게 */
+function eveForm(d){const r=D().days.find(x=>x.date===d)||{};let dr=null;try{dr=JSON.parse(store.get('haru_ed')||'null')}catch(e){}if(dr&&dr.date===d)return {kind:'eve',date:d,fb:dr.fb||'',res:dr.res||''};return {kind:'eve',date:d,fb:r.feedback||'',res:r.resolution||''}}
+function eveDraft(){const f=st.f;if(f&&f.kind==='eve')store.set('haru_ed',JSON.stringify({date:f.date,fb:f.fb||'',res:f.res||''}))}
+async function eveFlush(){const f=st.f;if(!f||f.kind!=='eve')return false;const r=D().days.find(x=>x.date===f.date)||{};if((f.fb||'')===(r.feedback||'')&&(f.res||'')===(r.resolution||''))return false;
+  await call('haru_save_day',{p_date:f.date,p_feedback:f.fb,p_resolution:f.res});store.set('haru_ed',null);await reload();return true}
 function go(v){st.view=v;st.sheet=null;try{history.pushState({v},'')}catch(e){}render();window.scrollTo(0,0)}
 function home(){st.f=null;st.sheet=null;if(history.state&&history.state.v&&history.state.v!=='home'){history.back()}else{st.view='home';render()}}
-window.addEventListener('popstate',e=>{st.sheet=null;st.view=(e.state&&e.state.v)||'home';if((st.view==='rec'||st.view==='ev'||st.view==='eve')&&!st.f)st.view='home';render()});
+window.addEventListener('popstate',e=>{st.sheet=null;st.view=(e.state&&e.state.v)||'home';if(st.view==='eve'&&(!st.f||st.f.kind!=='eve')&&st.eveDate){st.sel=st.eveDate;st.f=eveForm(st.eveDate)}if((st.view==='rec'||st.view==='ev'||st.view==='eve')&&!st.f)st.view='home';render()});
 let tt;function toast(m){toastEl.textContent=m;toastEl.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>toastEl.classList.remove('on'),2600)}
 async function busy(fn){if(st.busy)return;st.busy=true;try{await fn()}finally{st.busy=false}}
 function setPath(o,p,v){const k=p.split('.');let t=o;for(let i=0;i<k.length-1;i++)t=t[k[i]];t[k[k.length-1]]=v}
@@ -1002,8 +1009,10 @@ const A={
   planSkip:()=>busy(async()=>{const s=st.sheet;await call('haru_skip',{p_plan:s.id,p_date:s.d,p_on:true});st.sheet=null;await reload();render();toast('이날만 뺐어요')}),
   delAsk:b=>{st.sheet.confirm=b.v;render()},
   planDel:()=>busy(async()=>{const s=st.sheet;await call('haru_delete',{p_table:'plans',p_id:s.id});st.sheet=null;await reload();render();toast('지웠어요')}),
-  eve:()=>{const d=st.sel,r=D().days.find(x=>x.date===d)||{};st.f={kind:'eve',date:d,fb:r.feedback||'',res:r.resolution||''};go('eve')},
-  eveSave:()=>busy(async()=>{const f=st.f;await call('haru_save_day',{p_date:f.date,p_feedback:f.fb,p_resolution:f.res});await reload();toast('오늘을 마무리했어요');home()}),
+  eve:()=>{const d=st.sel;st.eveDate=d;st.f=eveForm(d);go('eve')},
+  eveTomorrow:b=>busy(async()=>{const saved=await eveFlush().catch(()=>'fail');st.sel=b.d;await ensure(monday(b.d),add(monday(b.d),6));st.f=null;go('home');if(saved==='fail')toast('지금은 저장하지 못했어요. 적은 내용은 이 기기에 남겨 뒀어요');else if(saved)toast('오늘 마무리를 저장했어요')}),
+  eveAdd:b=>busy(async()=>{if(await eveFlush().catch(()=>'fail')==='fail')toast('지금은 저장하지 못했어요. 적은 내용은 이 기기에 남겨 뒀어요');st.sheet={k:'add',d:b.d};render()}),
+  eveSave:()=>busy(async()=>{const f=st.f;await call('haru_save_day',{p_date:f.date,p_feedback:f.fb,p_resolution:f.res});store.set('haru_ed',null);await reload();toast('오늘을 마무리했어요');home()}),
   statM:b=>{const M=st.statM||today().slice(0,7);const d=new Date(+M.slice(0,4),+M.slice(5,7)-1+(+b.n),1);st.statM=d.getFullYear()+'-'+pad(d.getMonth()+1);return ensure(st.statM+'-01',st.statM+'-28').then(render)},
   perDel:b=>busy(async()=>{await call('haru_delete',{p_table:'periods',p_id:b.id});await reload();render();toast('지웠어요')}),
   cycToggle:()=>{store.set('haru_cyc',store.get('haru_cyc')==='off'?null:'off');render()},
@@ -1057,7 +1066,7 @@ document.addEventListener('click',async ev=>{
 });
 document.addEventListener('input',ev=>{
   const t=ev.target;
-  if(t.dataset.f&&st.f){let v=t.value;if(t.dataset.num){v=digits(v);if(v!==t.value)t.value=v}setPath(st.f,t.dataset.f,v);
+  if(t.dataset.f&&st.f){let v=t.value;if(t.dataset.num){v=digits(v);if(v!==t.value)t.value=v}setPath(st.f,t.dataset.f,v);if(st.f.kind==='eve')eveDraft();
     if(t.dataset.f==='cur.kcal'&&st.f.cur)st.f.cur.kcalAuto=false;
     if(t.dataset.f==='cur.title'&&st.f.cat==='meal'){clearTimeout(estT);estT=setTimeout(updateEst,350)}}
   if(t.dataset.s&&st.sheet)st.sheet[t.dataset.s]=t.value;
