@@ -132,7 +132,7 @@ nav.tab button[aria-current=page]{color:var(--ink);font-weight:600}
 <div id="toast" role="status" aria-live="polite"></div>
 <script>
 {
-const VER='2026-12-15.29';
+const VER='2026-12-15.30';
 const SB='https://zvmfuvwtuxeytnjqxzmi.supabase.co';
 const KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inp2bWZ1dnd0dXhleXRuanF4em1pIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTcyMDMyNDcsImV4cCI6MjExMjc3OTI0N30.hLEiijk3CeG4MKlaUC9o2bEUFUyI7m--AquZrVkc2MY';
 const ERR={TITLE:'내용을 적어 주세요',NOT_FOUND:'이미 지워졌거나 찾을 수 없어요',BAD_TABLE:'잘못된 요청이에요'};
@@ -359,6 +359,8 @@ function estHTML(){
   if(!t)return `<p class="note" style="margin-top:-6px">양을 인분이나 g·ml로 함께 적으면 칼로리를 추정해 드려요. 현미밥 210g, 된장찌개 1인분, 방어회 150g처럼 적어 주세요.</p>`;
   if(!EST.ready())return `<p class="note" style="margin-top:-6px">칼로리 데이터를 불러오는 중…</p>`;
   const r=EST.estimate(t,f.pick);f.est=r.total;
+  // 저장된 기록을 고칠 때: 저장된 칼로리가 메뉴로 계산한 값과 같으면 자동 계산으로 이어가요
+  if(f.cur.kcalAuto===undefined&&f.cur.kcal!==''&&!r.items.some(i=>i.pending))f.cur.kcalAuto=r.matched&&String(r.total)===String(f.cur.kcal);
   if(r.matched&&(f.cur.kcal===''||f.cur.kcalAuto)){f.cur.kcal=String(r.total);f.cur.kcalAuto=true}
   else if(!r.matched&&f.cur.kcalAuto){f.cur.kcal='';f.cur.kcalAuto=false}
   const use=r.matched&&!f.cur.kcalAuto&&String(r.total)!==String(f.cur.kcal)?`<button type="button" class="pill s" data-a="estUse" style="min-height:32px">칼로리에 넣기</button>`:'';
@@ -1011,7 +1013,7 @@ const A={
   fDate:async b=>{st.f.date=b.d;await ensure(b.d,b.d);autoSub();render()},
   fWk:async b=>{st.f.date=add(st.f.date,+b.n);await ensure(monday(st.f.date),add(monday(st.f.date),6));autoSub();render()},
   fRepeat:()=>{st.f.repeat=!st.f.repeat;render()},
-  fFav:b=>{st.f.cur.title=b.t;if(b.k!==''){st.f.cur.kcal=b.k;st.f.cur.kcalAuto=false}render()},
+  fFav:b=>{st.f.cur.title=b.t;if(b.k!==''){st.f.cur.kcal=b.k;st.f.cur.kcalAuto=undefined}render()},
   estAlt:b=>{const f=st.f;f.pick[b.k]=(f.pick[b.k]||0)+1;updateEst()},
   estUse:()=>{const f=st.f;f.cur.kcal=String(f.est||'');f.cur.kcalAuto=true;updateEst()},
   fLoad:b=>{const f=st.f,p=plan(b.id);f.planId=p.id;f.items=[fromPlan(p)];f.loaded=true;f.open=false;f.idx=null;render()},
