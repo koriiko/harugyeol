@@ -53,6 +53,12 @@ h3{margin:0;font:600 17px/1.3 'Hahmlet',serif;letter-spacing:-.02em}
 .pla .plt .tag,.pla .plt .kc{margin-left:6px;vertical-align:1px}
 .pla .acts{margin-left:auto;flex:none;flex-wrap:nowrap}
 .pla .btn.xs{padding:0 10px;min-height:34px;font-size:12.5px}
+.dnw{display:flex;align-items:center;border-radius:14px;padding-right:2px}
+.dnw .dn{background:transparent!important;flex:1;min-width:0}
+.dnw .ib{width:40px;height:40px;color:var(--mut)}
+.pmeta{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--mut);padding:0 4px 0 12px;margin-top:-2px;min-height:18px}
+.pmeta .pmt{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pmeta b{flex:none;font-weight:600}
 .pl.pla{column-gap:6px}
 .bar2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.7fr);gap:8px}
 .bar2 .btn{white-space:nowrap;padding:0 10px}
@@ -156,7 +162,7 @@ nav.tab button[aria-current=page]{color:var(--ink);font-weight:600}
 <div id="toast" role="status" aria-live="polite"></div>
 <script>
 {
-const VER='2026-12-15.38';
+const VER='2026-12-15.39';
 const SB='https://zvmfuvwtuxeytnjqxzmi.supabase.co';
 const KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inp2bWZ1dnd0dXhleXRuanF4em1pIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTcyMDMyNDcsImV4cCI6MjExMjc3OTI0N30.hLEiijk3CeG4MKlaUC9o2bEUFUyI7m--AquZrVkc2MY';
 const ERR={TITLE:'내용을 적어 주세요',NOT_FOUND:'이미 지워졌거나 찾을 수 없어요',BAD_TABLE:'잘못된 요청이에요'};
@@ -699,7 +705,8 @@ function vHome(){
   else if(!fut)h+=`<button type="button" class="btn big" data-a="eve" style="margin-top:8px">하루 마무리하기</button>`;
   return h+`<p class="row note" style="justify-content:center;gap:4px;margin:20px 0 4px">${esc(st.nick||'')}님으로 로그인 중<button type="button" class="flnk" data-a="acct">알림 설정</button><button type="button" class="flnk" data-a="logout">로그아웃</button></p>${CREDIT}</div>`+tabs();
 }
-function doneBox(l){
+function doneBox(l,tail){
+  if(tail)return `<div class="dnw" style="background:${catBg(l)}">${doneBox(l)}${tail}</div>`;
   return `<button type="button" class="dn" data-a="logEdit" data-id="${l.id}" style="background:${catBg(l)}" aria-label="${esc(text(l))} 기록 고치기">${IC.check(catInk(l))}<span class="grow" style="font-weight:500">${esc(text(l))}</span>${l.extra?`<span class="tag" style="background:#fff;color:${catInk(l)}">추가</span>`:''}<span class="kc">${l.kcal!=null?num(l.kcal)+' kcal':''}</span></button>`;
 }
 function resCard(d,yd){
@@ -718,13 +725,19 @@ function vRow(r,d,fut){
     if(d<T)h+=`<p class="note">아직 실행 기록이 없어요</p>`;
     return h+`</div></div>`;
   }
-  h+=`<div class="pl"><b>계획</b><span class="grow">${esc(text(p))}</span>${rep}<span class="kc">${pk}</span><button type="button" class="ib" data-a="pmenu" data-id="${p.id}" aria-label="${esc(text(p))} 계획 메뉴">${IC.dots}</button></div>`;
-  if(r.logs.length){
+  if(!r.logs.length){
+    h+=`<div class="pl"><b>계획</b><span class="grow">${esc(text(p))}</span>${rep}<span class="kc">${pk}</span><button type="button" class="ib" data-a="pmenu" data-id="${p.id}" aria-label="${esc(text(p))} 계획 메뉴">${IC.dots}</button></div>`;
+    return h+`</div></div>`;
+  }
+  {
     const lk=sum(r.logs.map(l=>l.kcal)),dk=p.kcal!=null&&r.logs.some(l=>l.kcal!=null)?lk-p.kcal:0,dm=p.minutes?sum(r.logs.map(l=>l.minutes))-p.minutes:0;
-    h+=r.logs.map(doneBox).join('');
-    if(isMeal(p)){if(Math.abs(dk)>=100)h+=`<p class="warn" style="color:${dk>0?'var(--foodT)':'var(--mut)'}">계획보다 ${num(Math.abs(dk))} kcal ${dk>0?'더 먹었어요':'덜 먹었어요'}</p>`}
-    else if(isWork(p)&&Math.abs(dm)>=5)h+=`<p class="warn" style="color:${dm>0?'var(--move)':'var(--mut)'}">계획보다 ${Math.abs(dm)}분 ${dm>0?'더':'덜'} 움직였어요</p>`;
-    h+=`<button type="button" class="lnk" data-a="exec" data-id="${p.id}" data-x="1">+ 더 한 것 추가</button>`;
+    let diff='',dc='var(--mut)';
+    if(isMeal(p)){if(Math.abs(dk)>=100){diff=`${num(Math.abs(dk))} kcal ${dk>0?'더 먹었어요':'덜 먹었어요'}`;dc=dk>0?'var(--foodT)':'var(--mut)'}}
+    else if(isWork(p)&&Math.abs(dm)>=5){diff=`${Math.abs(dm)}분 ${dm>0?'더':'덜'} 움직였어요`;dc=dm>0?'var(--move)':'var(--mut)'}
+    const lg=[...r.logs].sort((a,b)=>(!!a.extra)-(!!b.extra)),same=lg.some(l=>!l.extra&&text(l)===text(p));
+    const menu=`<button type="button" class="ib" data-a="pmenu" data-id="${p.id}" aria-label="${esc(text(p))} 메뉴: 더 한 것 추가·계획 고치기">${IC.dots}</button>`;
+    h+=lg.map((l,i)=>doneBox(l,i===lg.length-1?menu:'')).join('');
+    if(!same||diff)h+=`<p class="pmeta"><span class="pmt">${same?'계획대로':'계획 '+esc(text(p))+(pk?' · '+pk:'')}${p.repeat_weekly?' · 매주':''}</span>${diff?`<b style="color:${dc}">${diff}</b>`:''}</p>`;
   }
   return h+`</div></div>`;
 }
@@ -971,7 +984,7 @@ ${fut?`<p class="note">실행은 그날이 되면 기록할 수 있어요.</p>`:
   if(s.k==='pmenu'){const p=plan(s.id);if(!p)return '';b=`<h3>${esc(text(p))}</h3><p class="sub">${full(s.d)}${p.repeat_weekly?', 매주 반복 계획':''}</p>`;
     if(s.confirm)b+=`<p style="font-size:14px">${s.confirm==='all'?'반복 계획 전체를 지울까요? 지난 실행 기록은 남아요.':'이 계획을 지울까요?'}</p><div class="two"><button type="button" class="btn o" data-a="shClose">취소</button><button type="button" class="btn red o" data-a="planDel">지우기</button></div>`;
     else if(s.x){const it=[`<button type="button" class="btn o" data-a="pmDiffer">다르게 ${isMeal(p)?'먹었어요':'했어요'}</button>`,`<button type="button" class="btn o" data-a="planEdit">계획 고치기</button>`,`<button type="button" class="btn o" data-a="moveAsk">다른 날로 옮기기</button>`,p.repeat_weekly?`<button type="button" class="btn o" data-a="planSkip">이날만 빼기</button>`:`<button type="button" class="btn o red" data-a="delAsk" data-v="one">계획 지우기</button>`];if(p.repeat_weekly)it.push(`<button type="button" class="btn o red" data-a="delAsk" data-v="all" style="grid-column:1/-1">반복 전체 지우기</button>`);b+=`<p class="note" style="margin-top:-4px">다르게 했거나, 하지 못했다면 골라 주세요.</p><div class="two">${it.join('')}</div>`}
-    else{const it=[`<button type="button" class="btn o" data-a="planEdit">고치기</button>`,`<button type="button" class="btn o" data-a="moveAsk">다른 날로 옮기기</button>`];if(p.repeat_weekly)it.push(`<button type="button" class="btn o" data-a="planSkip">이날만 빼기</button>`,`<button type="button" class="btn o red" data-a="delAsk" data-v="all">반복 전체 지우기</button>`);else it.push(`<button type="button" class="btn o red" data-a="delAsk" data-v="one" style="grid-column:1/-1">지우기</button>`);b+=`<div class="two">${it.join('')}</div>`}}
+    else{const done=logsOn(s.d).some(l=>l.plan_id===p.id);const it=[...(done?[`<button type="button" class="btn" data-a="pmAddMore" style="grid-column:1/-1">${IC.plus}더 한 것 추가</button>`]:[]),`<button type="button" class="btn o" data-a="planEdit">${done?'계획 고치기':'고치기'}</button>`,`<button type="button" class="btn o" data-a="moveAsk">다른 날로 옮기기</button>`];if(p.repeat_weekly)it.push(`<button type="button" class="btn o" data-a="planSkip">이날만 빼기</button>`,`<button type="button" class="btn o red" data-a="delAsk" data-v="all">반복 전체 지우기</button>`);else it.push(`<button type="button" class="btn o red" data-a="delAsk" data-v="one" style="grid-column:1/-1">지우기</button>`);b+=`<div class="two">${it.join('')}</div>`}}
   if(s.k==='move'){b=`<h3>다른 날로 옮기기</h3><div class="inl"><input class="f" type="date" data-s="to" value="${s.to}" aria-label="옮길 날짜"><button type="button" class="btn" data-a="planMove">옮기기</button></div>`}
   if(s.k==='acct'){b=`<h3>${esc(st.nick)}</h3><p class="sub">닉네임으로 로그인한 계정이에요.</p>${ntfHTML()}<button type="button" class="btn o" data-a="logout">로그아웃</button>${s.del?`<p class="note" style="font-size:13px">계정을 지우려면 비밀번호를 넣어 주세요. 계정과 모든 기록이 사라지고 되돌릴 수 없어요.</p><div class="inl"><input class="f" type="password" data-s="pw" autocomplete="current-password" aria-label="비밀번호"><button type="button" class="btn o red" data-a="acctDel">모두 지우기</button></div>`:`<button type="button" class="lnk" data-a="acctDelAsk" style="align-self:center">계정 지우기</button>`}`}
   return `<div class="bg" data-a="shBg"><div class="sh" role="dialog" aria-modal="true">${b}<button type="button" class="btn ds" data-a="shClose">닫기</button></div></div>`;
@@ -1056,6 +1069,7 @@ const A={
   exec:b=>{const p=plan(b.id);if(p)openRec(p.category,'exec',st.sel,{planId:p.id,x:!!b.x,differ:!b.x})},
   asPlan:b=>busy(async()=>{const p=plan(b.id);if(!p)return;await call('haru_save_log',{p:Object.assign(payload({date:st.sel,cat:p.category},fromPlan(p)),{plan_id:p.id,extra:false})});await reload();render();toast('기록했어요. 눌러서 고칠 수 있어요')}),
   pmenu:b=>{st.sheet={k:'pmenu',id:b.id,d:st.view==='rec'&&st.f?st.f.date:st.sel,x:!!b.x};render()},
+  pmAddMore:()=>{const id=st.sheet.id;st.sheet=null;A.exec({id,x:1})},
   pmDiffer:()=>{const id=st.sheet.id;st.sheet=null;if(st.view==='rec'&&st.f)A.fDiffer({id});else A.exec({id})},
   planEdit:()=>{const s=st.sheet,p=plan(s.id);st.sheet=null;openRec(p.category,'plan',s.d,{editPlan:p.id,date:p.repeat_weekly?p.date:s.d})},
   moveAsk:()=>{st.sheet={k:'move',id:st.sheet.id,d:st.sheet.d,to:add(st.sheet.d,1)};render()},
