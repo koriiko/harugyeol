@@ -125,7 +125,7 @@ nav.tab button[aria-current=page]{color:var(--ink);font-weight:600}
 <div id="toast" role="status" aria-live="polite"></div>
 <script>
 {
-const VER='2026-12-15.11';
+const VER='2026-12-15.12';
 const SB='https://zvmfuvwtuxeytnjqxzmi.supabase.co';
 const KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inp2bWZ1dnd0dXhleXRuanF4em1pIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTcyMDMyNDcsImV4cCI6MjExMjc3OTI0N30.hLEiijk3CeG4MKlaUC9o2bEUFUyI7m--AquZrVkc2MY';
 const ERR={TITLE:'내용을 적어 주세요',NOT_FOUND:'이미 지워졌거나 찾을 수 없어요',BAD_TABLE:'잘못된 요청이에요'};
@@ -464,6 +464,18 @@ const PH={
  mid:{name:'지금은 배란 후 시기예요',short:'몸이 조금 무겁게 느껴질 수 있어요',body:'배란 뒤에는 기초체온이 조금 오르고, 사람에 따라 몸이 무겁거나 쉽게 피곤할 수 있어요. 생리 전 증상은 사람에 따라 예정일 1~2주 전부터 나타나기도 해요.',tips:['물을 충분히 마시기','하던 운동은 무리하지 않는 선에서 이어가기','잠을 평소처럼 챙기기']},
  before:{name:'지금은 생리 전 시기예요',short:'쉽게 피곤하고 단 음식이 당길 수 있어요',body:'쉽게 피곤하고 단 음식이나 빵, 면이 당길 수 있어요. 몸이 붓거나 예민해지기도 해요.',tips:['단 간식 대신 과일이나 견과류 한 줌','커피와 짠 음식은 평소보다 조금 덜','가볍게 걷기나 스트레칭으로 몸 풀기']}
 };
+// 홈 카드 한 줄: 시기마다 여러 문장을 두고 날마다 돌려 써요
+const DAILY={
+ period:['아랫배가 묵직할 수 있어요. 배를 따뜻하게 해 주세요','쉽게 지칠 수 있으니 오늘은 무리하지 않기','철분이 빠져나가는 때라 살코기·달걀·시금치가 도움이 돼요','가벼운 스트레칭이 뻐근함을 덜어 줄 수 있어요','잠을 평소보다 조금 더 챙겨 주세요','따뜻한 물이나 차를 자주 마셔 보세요'],
+ after:['몸이 비교적 가벼운 시기예요','새 운동 루틴을 시작해 보기 좋은 때예요','컨디션이 좋으면 운동 강도를 조금 올려 봐요','기분이 한결 산뜻해지는 사람이 많아요','식단 계획을 새로 세워 보기 좋은 때예요'],
+ ovul:['아랫배 한쪽이 살짝 당길 수 있어요','분비물이 늘 수 있는 때예요','불편하면 운동 강도를 낮춰도 괜찮아요','몸 변화를 가볍게 살펴보는 날이에요'],
+ mid:['몸이 조금 무겁게 느껴질 수 있어요','기초체온이 조금 오르는 시기예요','물을 평소보다 넉넉히 마셔 봐요','하던 운동은 무리하지 않는 선에서 이어가요','잠을 평소처럼 챙겨 주세요'],
+ before:['쉽게 피곤하고 단 음식이 당길 수 있어요','몸이 붓기 쉬워요. 짠 음식은 조금 덜','예민해지기 쉬운 때예요. 나에게 조금 너그럽게','가슴이 뻐근하거나 피부가 예민해질 수 있어요','빵·면이 당기면 과일이나 견과류 한 줌으로','커피는 평소보다 조금 줄여 봐요','가볍게 걷기로 몸을 풀어 봐요']
+};
+function dailyLine(c){
+  if(c.phase!=='period'&&c.left<=1)return c.left===0?'오늘쯤 시작할 수 있어요. 생리대를 챙겨 두세요':'내일쯤 시작할 수 있어요. 생리대를 챙겨 두세요';
+  const a=DAILY[c.phase]||[PH[c.phase].short];return a[(c.day-1)%a.length];
+}
 function phaseOf(day,L){const ov=L-14;if(day<=5)return 'period';if(day>=ov-2&&day<=ov+1)return 'ovul';if(day<ov-2)return 'after';if(day>=L-6)return 'before';return 'mid'}
 function cyc(d){
   const ps=D().periods.map(p=>p.start_date).sort();if(!ps.length)return null;
@@ -595,7 +607,7 @@ function vCycCard(d){
   if(!c)return `<button type="button" class="card" data-a="tab" data-v="cycle" style="border:0;text-align:left;flex-direction:row;align-items:center;background:var(--roseS)"><span class="grow" style="font-size:14px">생리 시작일을 넣으면 예정일과 그 시기 몸 상태를 알려 드려요</span>${IC.chev}</button>`;
   if(c.day===null)return '';
   const big=c.phase==='period'?c.day+'일째':c.left===0?'D-day':'D-'+c.left;
-  return `<button type="button" data-a="tab" data-v="cycle" style="display:flex;align-items:center;gap:16px;background:var(--roseS);border-radius:22px;padding:16px 16px 16px 18px;border:0;text-align:left;width:100%"><span class="d" style="font-size:30px;font-weight:600;color:var(--roseT);line-height:1;white-space:nowrap">${big}</span><span class="grow col" style="gap:2px"><span style="font-size:14px;font-weight:600">${c.phase==='period'?'생리 중':md(c.next)+' 생리 예정'}</span><span style="font-size:13px;color:var(--mut)">${PH[c.phase].short}</span></span>${IC.chev}</button>`;
+  return `<button type="button" data-a="tab" data-v="cycle" style="display:flex;align-items:center;gap:16px;background:var(--roseS);border-radius:22px;padding:16px 16px 16px 18px;border:0;text-align:left;width:100%"><span class="d" style="font-size:30px;font-weight:600;color:var(--roseT);line-height:1;white-space:nowrap">${big}</span><span class="grow col" style="gap:2px"><span style="font-size:14px;font-weight:600">${c.phase==='period'?'생리 중':md(c.next)+' 생리 예정'}</span><span style="font-size:13px;color:var(--mut)">${dailyLine(c)}</span></span>${IC.chev}</button>`;
 }
 
 /* ---------- 식단·운동 기록 ---------- */
