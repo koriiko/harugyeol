@@ -132,7 +132,7 @@ nav.tab button[aria-current=page]{color:var(--ink);font-weight:600}
 <div id="toast" role="status" aria-live="polite"></div>
 <script>
 {
-const VER='2026-12-15.28';
+const VER='2026-12-15.29';
 const SB='https://zvmfuvwtuxeytnjqxzmi.supabase.co';
 const KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inp2bWZ1dnd0dXhleXRuanF4em1pIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTcyMDMyNDcsImV4cCI6MjExMjc3OTI0N30.hLEiijk3CeG4MKlaUC9o2bEUFUyI7m--AquZrVkc2MY';
 const ERR={TITLE:'내용을 적어 주세요',NOT_FOUND:'이미 지워졌거나 찾을 수 없어요',BAD_TABLE:'잘못된 요청이에요'};
@@ -696,10 +696,11 @@ const planCov=d=>[...occ(d),...logsOn(d)].filter(isMeal);
 function nextMeal(list){let last=-1;list.forEach(x=>{const i=MAIN.indexOf(x.sub);if(i>last)last=i});return last<2?MAIN[last+1]:'간식'}
 function blank(cat,date,p,mode){
   const T=today(),src=mode==='plan'?planCov(date):logsOn(date).filter(isMeal);
-  return {sub:p?p.sub||'':cat==='meal'?nextMeal(src):cat==='todo'?'':'유산소',time:p?p.time||'':date===T&&mode!=='plan'?nowHM():'',title:'',kcal:'',minutes:''};
+  return {sub:p?p.sub||'':cat==='meal'?(mode==='plan'?planMeal(date):nextMeal(src)):cat==='todo'?'':'유산소',time:p?p.time||'':date===T&&mode!=='plan'?nowHM():'',title:'',kcal:'',minutes:''};
 }
-function planSlot(date){const s=nextMeal(planCov(date));if(s!=='간식')return [date,s];const d2=add(date,1),s2=nextMeal(planCov(d2));return s2!=='간식'?[d2,s2]:[date,'간식']}
-function autoSub(){const f=st.f;if(f&&f.kind==='rec'&&f.subAuto&&f.cat==='meal')f.cur.sub=nextMeal(f.mode==='plan'?planCov(f.date):logsOn(f.date).filter(isMeal))}
+function planMeal(date){const cov=planCov(date);let s=nextMeal(cov);if(s==='간식'){const miss=MAIN.find(m=>!cov.some(x=>x.sub===m));if(miss)s=miss}return s}
+function planSlot(date){return [date,planMeal(date)]}
+function autoSub(){const f=st.f;if(f&&f.kind==='rec'&&f.subAuto&&f.cat==='meal')f.cur.sub=f.mode==='plan'?planMeal(f.date):nextMeal(logsOn(f.date).filter(isMeal))}
 function openRec(cat,mode,date,opt){
   opt=opt||{};
   st.f={kind:'rec',cat,mode,date,planId:opt.planId||null,editPlan:opt.editPlan||null,editLog:opt.editLog||null,items:[],open:true,idx:null,pick:{},x:!!opt.x,loaded:false,differ:false,repeat:false,cur:blank(cat,date,opt.planId?plan(opt.planId):null,mode),subAuto:!opt.planId&&!opt.editPlan&&!opt.editLog&&!opt.x};
@@ -751,9 +752,7 @@ function vRec(){
   let h=hd(CATN[f.cat]||'운동')+`<div class="pg nf" style="padding-top:12px">`;
   if(!f.editLog&&!f.editPlan)h+=`<div class="seg" role="group" aria-label="계획 또는 실행"><button type="button" data-a="fMode" data-v="plan" aria-pressed="${f.mode==='plan'}">계획</button><button type="button" data-a="fMode" data-v="exec" aria-pressed="${f.mode==='exec'}">실행</button></div>`;
   if(f.mode==='plan'){
-    h+=`<fieldset style="border:0;margin:0;padding:0;min-width:0"><legend class="sub" style="padding:0;margin-bottom:8px;font-weight:500;width:100%"><span class="sb"><span>날짜 <b style="color:var(--ink)">${full(f.date)}</b></span><span class="row" style="gap:0"><button type="button" class="ib" data-a="fWk" data-n="-7" aria-label="이전 주">${IC.prev}</button><button type="button" class="ib" data-a="fWk" data-n="7" aria-label="다음 주">${IC.next}</button></span></span></legend><div class="strip">${strip(f.date,'fDate',1)}</div></fieldset>
-<div class="sb" style="margin-top:-6px"><label class="pill s" style="position:relative;overflow:hidden">${IC.cal.replace('width="20" height="20"','width="16" height="16"')}다른 날짜<input type="date" data-f="date" data-r="1" value="${f.date}" aria-label="다른 날짜 고르기" style="position:absolute;inset:0;opacity:0"></label>
-<button type="button" class="sw" role="switch" aria-checked="${f.repeat}" data-a="fRepeat" style="width:auto">매주 ${DOW[dow(f.date)]}요일 반복<i></i></button></div>`;
+    h+=`<div class="sb" style="margin-top:-4px;min-height:36px"><p class="sub">${full(f.date)} 계획</p><button type="button" class="sw" role="switch" aria-checked="${f.repeat}" data-a="fRepeat" style="width:auto;min-height:36px;font-size:14px">매주 ${DOW[dow(f.date)]}요일 반복<i></i></button></div>`;
     if(f.editPlan&&f.repeat)h+=`<p class="note">반복 계획을 고치면 모든 주에 함께 바뀌어요. 이날만 바꾸려면 계획 메뉴에서 '다른 날로 옮기기'를 쓰세요.</p>`;
     if(!f.editPlan&&f.cat!=='meal'){const ps=occ(f.date).filter(p=>p.category===f.cat);if(ps.length)h+=`<div class="col"><span class="sub" style="font-weight:500">${md(f.date)}에 세운 ${CATN[f.cat]} 계획</span>${ps.map(p=>`<div class="pl"><b>계획</b><span class="grow">${esc(text(p))}</span><span class="kc">${p.time||''}</span><button type="button" class="ib" data-a="pEditIn" data-id="${p.id}" aria-label="${esc(text(p))} 계획 고치기">${IC.pen}</button></div>`).join('')}</div>`}
     h+=fields(f)+`</div><div style="max-width:480px;margin:0 auto;padding:0 20px calc(28px + env(safe-area-inset-bottom))"><button type="button" class="btn big" data-a="fSavePlan" ${st.busy?'disabled':''}>${f.editPlan?'계획 고치기':'계획 저장하기'}</button>${f.saved&&!f.editPlan?`<button type="button" class="btn o" data-a="fDone" style="margin-top:8px;width:100%">다 세웠어요</button>`:''}</div>`;
@@ -1007,7 +1006,7 @@ const A={
   perDel:b=>busy(async()=>{await call('haru_delete',{p_table:'periods',p_id:b.id});await reload();render();toast('지웠어요')}),
   cycToggle:()=>{store.set('haru_cyc',store.get('haru_cyc')==='off'?null:'off');render()},
   /* 기록 폼 */
-  fMode:b=>{const f=st.f;f.mode=b.v;f.items=[];f.loaded=false;f.differ=false;f.open=true;f.idx=null;if(b.v==='exec'&&f.date>today())f.date=today();f.cur=blank(f.cat,f.date,null,b.v);f.subAuto=true;if(b.v==='plan'&&f.cat==='meal'){const ps=planSlot(f.date);f.date=ps[0];f.cur.sub=ps[1]}render()},
+  fMode:b=>{const f=st.f;f.mode=b.v;f.items=[];f.loaded=false;f.differ=false;f.open=true;f.idx=null;f.cur=blank(f.cat,f.date,null,b.v);f.subAuto=true;if(b.v==='plan'&&f.cat==='meal'){const ps=planSlot(f.date);f.date=ps[0];f.cur.sub=ps[1]}render()},
   fSub:b=>{const c=st.f.cur;if(st.f.cat==='workout'&&b.v==='기타'){c.subOther=true;if(MOVES.includes(c.sub))c.sub=''}else{c.subOther=false;c.sub=b.v}st.f.subAuto=false;render();if(b.v==='기타'){const i=document.querySelector('[data-f="cur.sub"]');if(i)i.focus()}},
   fDate:async b=>{st.f.date=b.d;await ensure(b.d,b.d);autoSub();render()},
   fWk:async b=>{st.f.date=add(st.f.date,+b.n);await ensure(monday(st.f.date),add(monday(st.f.date),6));autoSub();render()},
