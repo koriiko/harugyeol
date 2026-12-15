@@ -104,6 +104,10 @@ textarea.f{height:96px;padding:12px 14px;resize:vertical;line-height:1.5}
 .q{min-height:36px;padding:0 12px;border-radius:18px;border:1px solid var(--line);background:#fff;font-size:13px;color:var(--ink)}
 .q{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .wgs{display:flex;flex-direction:column;gap:8px}
+.tdr{display:grid;grid-template-columns:minmax(0,1fr) 124px;gap:8px;align-items:center}
+.tdr.x{grid-template-columns:minmax(0,1fr) 124px 28px}
+.tdr .f[type=time]{padding:0 6px}
+.tdr .wx{width:28px;height:28px;border:0;border-radius:14px;background:#E7E4EE;color:var(--mut);display:flex;align-items:center;justify-content:center;padding:0}
 .wg{display:grid;grid-template-columns:minmax(0,1fr) 58px 74px;gap:4px 6px;background:var(--moveS);border-radius:14px;padding:8px 8px 10px 10px}
 .wg .wl{font-size:12px;color:var(--mut);display:flex;align-items:center;gap:4px;min-height:24px}
 .wg .wl b{font-size:14px;color:var(--move);font-weight:700}
@@ -184,7 +188,7 @@ nav.tab button[aria-current=page]{color:var(--ink);font-weight:600}
 <div id="toast" role="status" aria-live="polite"></div>
 <script>
 {
-const VER='2026-12-16.45';
+const VER='2026-12-16.46';
 const SB='https://zvmfuvwtuxeytnjqxzmi.supabase.co';
 const KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inp2bWZ1dnd0dXhleXRuanF4em1pIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTcyMDMyNDcsImV4cCI6MjExMjc3OTI0N30.hLEiijk3CeG4MKlaUC9o2bEUFUyI7m--AquZrVkc2MY';
 const ERR={TITLE:'내용을 적어 주세요',NOT_FOUND:'이미 지워졌거나 찾을 수 없어요',BAD_TABLE:'잘못된 요청이에요'};
@@ -797,12 +801,14 @@ function grp(sub,title,minutes,kcal){const other=!sub||sub==='기타'||!MOVES.in
 const rowGrp=r=>grp(r.sub||'기타',r.title===r.sub?'':r.title,r.minutes,r.kcal);
 // 입력 중인 운동 묶음을 한 줄씩(종류별) 풀어요
 function expand(f,c){
+  if(f.cat==='todo')return (c.rows||[]).filter(r=>(r.title||'').trim()).map(r=>({time:r.time||'',sub:'',title:r.title.trim(),kcal:'',minutes:'',fromPlan:false}));
   if(f.cat!=='workout')return [c];
   return (c.groups||[]).map(g=>({time:c.time||'',sub:g.other?((g.sub||'').trim()||'기타'):g.sub,title:g.title||'',minutes:g.minutes||'',kcal:g.kcal||'',fromPlan:false}));
 }
 function blank(cat,date,p,mode){
   const T=today(),src=mode==='plan'?planCov(date):logsOn(date).filter(isMeal);
   if(cat==='workout')return {time:p?p.time||'':date===T&&mode!=='plan'?nowHM():'',groups:p?[grp(p.sub||'기타','','','')]:[]};
+  if(cat==='todo')return {rows:[{title:'',time:p?p.time||'':date===T&&mode!=='plan'?nowHM():''}]};
   return {sub:p?p.sub||'':cat==='meal'?(mode==='plan'?planMeal(date):nextMeal(src)):cat==='todo'?'':'유산소',time:p?p.time||'':date===T&&mode!=='plan'?nowHM():'',title:'',kcal:'',minutes:''};
 }
 function planMeal(date){const cov=planCov(date);let s=nextMeal(cov);if(s==='간식'){const miss=MAIN.find(m=>!cov.some(x=>x.sub===m));if(miss)s=miss}return s}
@@ -812,12 +818,14 @@ function openRec(cat,mode,date,opt){
   opt=opt||{};
   st.f={kind:'rec',cat,mode,date,planId:opt.planId||null,editPlan:opt.editPlan||null,editLog:opt.editLog||null,items:[],open:true,idx:null,pick:{},x:!!opt.x,loaded:false,differ:false,repeat:false,cur:blank(cat,date,opt.planId?plan(opt.planId):null,mode),subAuto:!opt.planId&&!opt.editPlan&&!opt.editLog&&!opt.x};
   const f=st.f;
-  if(f.editPlan&&cat==='workout'){const p=plan(f.editPlan);f.mode='plan';f.date=opt.date||p.date;f.repeat=!!p.repeat_weekly;f.cur={time:p.time||'',groups:[rowGrp(p)]}}
+  if(f.editPlan&&cat==='todo'){const p=plan(f.editPlan);f.mode='plan';f.date=opt.date||p.date;f.repeat=!!p.repeat_weekly;f.cur={rows:[{title:p.title||'',time:p.time||''}]}}
+  else if(f.editPlan&&cat==='workout'){const p=plan(f.editPlan);f.mode='plan';f.date=opt.date||p.date;f.repeat=!!p.repeat_weekly;f.cur={time:p.time||'',groups:[rowGrp(p)]}}
   else if(f.editPlan){const p=plan(f.editPlan);f.mode='plan';f.date=opt.date||p.date;f.repeat=!!p.repeat_weekly;f.cur={sub:p.sub||'',time:p.time||'',title:isMeal(p)?p.title:(p.title===p.sub?'':p.title),kcal:p.kcal==null?'':String(p.kcal),minutes:p.minutes==null?'':String(p.minutes)}}
-  if(f.editLog&&cat==='workout'){const l=logById(f.editLog);f.mode='exec';f.date=l.date;f.planId=l.plan_id;f.cur={time:l.time||'',groups:[rowGrp(l)]}}
+  if(f.editLog&&cat==='todo'){const l=logById(f.editLog);f.mode='exec';f.date=l.date;f.planId=l.plan_id;f.cur={rows:[{title:l.title||'',time:l.time||''}]}}
+  else if(f.editLog&&cat==='workout'){const l=logById(f.editLog);f.mode='exec';f.date=l.date;f.planId=l.plan_id;f.cur={time:l.time||'',groups:[rowGrp(l)]}}
   else if(f.editLog){const l=logById(f.editLog);f.mode='exec';f.date=l.date;f.planId=l.plan_id;f.cur={sub:l.sub||'',time:l.time||'',title:isMeal(l)?l.title:(l.title===l.sub?'':l.title),kcal:l.kcal==null?'':String(l.kcal),minutes:l.minutes==null?'':String(l.minutes)}}
   if(f.planId&&!f.editLog&&!f.x&&opt.differ){f.differ=true}
-  if(f.x){f.cur=blank(cat,date,null,'exec');if(cat==='meal')f.cur.sub=(plan(f.planId)||{}).sub||'간식';else if(cat==='todo')f.cur.sub=''}
+  if(f.x){f.cur=blank(cat,date,null,'exec');if(cat==='meal')f.cur.sub=(plan(f.planId)||{}).sub||'간식'}
   if(cat==='meal')loadFoods().then(()=>{if(st.view==='rec'&&st.f&&st.f.cat==='meal')updateEst()});
   if(f.cat==='meal'&&f.mode==='plan'&&f.subAuto){const ps=planSlot(f.date);f.date=ps[0];f.cur.sub=ps[1]}
   if(opt.replace){try{history.replaceState({v:'rec'},'')}catch(e){}st.view='rec';st.sheet=null;render();window.scrollTo(0,0)}else go('rec');
@@ -850,7 +858,10 @@ function mealHere(f){
 }
 function fields(f){
   const meal=f.cat==='meal',c=f.cur;
-  if(f.cat==='todo')return `<div style="display:grid;grid-template-columns:minmax(0,1fr) 136px;gap:8px"><label class="l">할 일<input class="f" data-f="cur.title" maxlength="120" value="${esc(c.title)}"></label><label class="l">시간 (선택)<input class="f" type="time" data-f="cur.time" value="${esc(c.time)}" style="padding:0 6px"></label></div>${chipsFor(f)}`;
+  if(f.cat==='todo'){
+    const rs=c.rows||[],x=rs.length>1?' x':'';
+    return `<div class="col" style="gap:8px"><div class="tdr${x}"><span class="sub" style="font-weight:500" id="tdl">할 일</span><span class="sub" style="font-weight:500" id="tdt">시간 (선택)</span></div>${rs.map((r,i)=>`<div class="tdr${x}"><input class="f" data-f="cur.rows.${i}.title" maxlength="120" aria-labelledby="tdl" value="${esc(r.title)}"><input class="f" type="time" data-f="cur.rows.${i}.time" aria-labelledby="tdt" value="${esc(r.time)}">${x?`<button type="button" class="wx" data-a="tDel" data-i="${i}" aria-label="${i+1}번째 할 일 빼기">${IC.x}</button>`:''}</div>`).join('')}<button type="button" class="pill" data-a="tAdd" style="align-self:flex-start">${IC.plus}할 일 추가</button></div>${chipsFor(f)}`;
+  }
   let h=chipsFor(f)+mealHere(f);
   if(meal)h+=`<label class="l">메뉴<input class="f" data-f="cur.title" maxlength="160" value="${esc(c.title)}"></label>
 <div id="est" aria-live="polite">${estHTML()}</div>
@@ -914,7 +925,7 @@ function payload(f,c){
   const sub=f.cat==='todo'?'':(c.sub||'').trim()||(f.cat==='workout'?'기타':''),t=(c.title||'').trim()||(f.cat==='workout'?sub:'');
   return {date:f.date,time:c.time||'',category:f.cat,sub,title:t,kcal:f.cat==='todo'?'':digits(c.kcal),minutes:f.cat==='workout'?digits(c.minutes):''};
 }
-const hasContent=(f,c)=>f.cat==='workout'?!!(c.groups&&c.groups.length)||!!(c.sub&&!c.groups):!!(c.title||'').trim();
+const hasContent=(f,c)=>f.cat==='todo'?(c.rows?c.rows.some(r=>(r.title||'').trim()):!!(c.title||'').trim()):f.cat==='workout'?!!(c.groups&&c.groups.length)||!!(c.sub&&!c.groups):!!(c.title||'').trim();
 
 /* ---------- 일정 ---------- */
 function openEv(id){
@@ -1152,15 +1163,18 @@ const A={
   fDate:async b=>{st.f.date=b.d;await ensure(b.d,b.d);autoSub();render()},
   fWk:async b=>{st.f.date=add(st.f.date,+b.n);await ensure(monday(st.f.date),add(monday(st.f.date),6));autoSub();render()},
   fRepeat:()=>{st.f.repeat=!st.f.repeat;render()},
-  fFav:b=>{st.f.cur.title=b.t;if(b.k!==''){st.f.cur.kcal=b.k;st.f.cur.kcalAuto=undefined}render()},
+  tAdd:()=>{const f=st.f,c=f.cur;c.rows.push({title:'',time:f.mode!=='plan'&&f.date===today()?nowHM():''});render();const el=document.querySelector(`[data-f="cur.rows.${c.rows.length-1}.title"]`);if(el)el.focus()},
+  tDel:b=>{const c=st.f.cur;c.rows.splice(+b.i,1);if(!c.rows.length)c.rows.push({title:'',time:''});render()},
+  fFav:b=>{if(st.f.cat==='todo'){const rs=st.f.cur.rows;const e=rs.find(r=>!(r.title||'').trim());if(e)e.title=b.t;else rs.push({title:b.t,time:''});render();return}
+    st.f.cur.title=b.t;if(b.k!==''){st.f.cur.kcal=b.k;st.f.cur.kcalAuto=undefined}render()},
   estAlt:b=>{const f=st.f;f.pick[b.k]=(f.pick[b.k]||0)+1;updateEst()},
   estUse:()=>{const f=st.f;f.cur.kcal=String(f.est||'');f.cur.kcalAuto=true;updateEst()},
   fLoad:b=>{const f=st.f,p=plan(b.id);f.planId=p.id;f.items=[fromPlan(p)];f.loaded=true;f.open=false;f.idx=null;render()},
   fDiffer:b=>{const f=st.f,p=plan(b.id);f.planId=p.id;f.items=[];f.differ=true;f.open=true;f.cur=blank(f.cat,f.date,p,f.mode);render()},
-  fAdd:()=>{const f=st.f;f.open=true;f.idx=null;f.cur=blank(f.cat,f.date,null,f.mode);if(f.cat==='workout'){f.cur.time=(f.items[0]||{}).time||f.cur.time;render();return}else if(f.cat==='todo')f.cur.sub='';else f.cur.sub=(f.items[0]||{}).sub||f.cur.sub;f.cur.time=(f.items[0]||{}).time||f.cur.time;render()},
+  fAdd:()=>{const f=st.f;f.open=true;f.idx=null;f.cur=blank(f.cat,f.date,null,f.mode);if(f.cat==='workout'){f.cur.time=(f.items[0]||{}).time||f.cur.time;render();return}else if(f.cat==='todo'){render();return}else f.cur.sub=(f.items[0]||{}).sub||f.cur.sub;f.cur.time=(f.items[0]||{}).time||f.cur.time;render()},
   fPush:()=>{const f=st.f,c=f.cur;if(!hasContent(f,c)){toast(f.cat==='meal'?'메뉴를 적어 주세요':f.cat==='todo'?'할 일을 적어 주세요':'운동 종류를 골라 주세요');return}
     const its=expand(f,c).map(r=>Object.assign({},r,{kcal:digits(r.kcal),minutes:digits(r.minutes),fromPlan:false}));if(f.idx!=null)f.items.splice(f.idx,1,...its);else f.items.push(...its);f.idx=null;f.open=false;f.cur=blank(f.cat,f.date,null,f.mode);render()},
-  fItemEdit:b=>{const f=st.f,i=+b.i,it=f.items[i];f.idx=i;f.open=true;f.cur=f.cat==='workout'?{time:it.time||'',groups:[rowGrp(it)]}:Object.assign({},it);render()},
+  fItemEdit:b=>{const f=st.f,i=+b.i,it=f.items[i];f.idx=i;f.open=true;f.cur=f.cat==='workout'?{time:it.time||'',groups:[rowGrp(it)]}:f.cat==='todo'?{rows:[{title:it.title||'',time:it.time||''}]}:Object.assign({},it);render()},
   fItemDel:b=>{const f=st.f;f.items.splice(+b.i,1);if(!f.items.length){f.open=true;f.loaded=false}f.idx=null;render()},
   fSavePlan:()=>busy(async()=>{const f=st.f,c=f.cur;if(!hasContent(f,c)){toast(f.cat==='meal'?'메뉴를 적어 주세요':f.cat==='todo'?'할 일을 적어 주세요':'운동 종류를 골라 주세요');return}
     const rows=expand(f,c);
