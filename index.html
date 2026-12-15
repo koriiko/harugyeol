@@ -174,7 +174,7 @@ nav.tab button[aria-current=page]{color:var(--ink);font-weight:600}
 <div id="toast" role="status" aria-live="polite"></div>
 <script>
 {
-const VER='2026-12-16.42';
+const VER='2026-12-16.43';
 const SB='https://zvmfuvwtuxeytnjqxzmi.supabase.co';
 const KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inp2bWZ1dnd0dXhleXRuanF4em1pIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTcyMDMyNDcsImV4cCI6MjExMjc3OTI0N30.hLEiijk3CeG4MKlaUC9o2bEUFUyI7m--AquZrVkc2MY';
 const ERR={TITLE:'내용을 적어 주세요',NOT_FOUND:'이미 지워졌거나 찾을 수 없어요',BAD_TABLE:'잘못된 요청이에요'};
@@ -848,7 +848,7 @@ function vRec(){
   }
   h+=`<p class="sub" style="margin-top:-4px">${full(f.date)} 기록</p>`;
   if(f.editLog){
-    h+=fields(f)+`</div><div style="max-width:480px;margin:0 auto;padding:0 20px calc(28px + env(safe-area-inset-bottom))"><div class="bar2"><button type="button" class="btn o red big" data-a="logDel">기록 지우기</button><button type="button" class="btn big" data-a="fSaveExec" ${st.busy?'disabled':''}>고친 내용 저장</button></div></div>`;
+    h+=fields(f)+`</div><div style="max-width:480px;margin:0 auto;padding:0 20px calc(28px + env(safe-area-inset-bottom))"><div class="bar2"><button type="button" class="btn o red big" data-a="logDel">실행 취소</button><button type="button" class="btn big" data-a="fSaveExec" ${st.busy?'disabled':''}>고친 내용 저장</button></div></div>`;
     return h;
   }
   const p=f.planId?plan(f.planId):null;
@@ -1137,7 +1137,7 @@ const A={
     if(!list.length){toast(f.cat==='meal'?'먹은 메뉴를 적어 주세요':f.cat==='todo'?'한 일을 적어 주세요':'한 운동을 적어 주세요');return}
     for(let i=0;i<list.length;i++)await call('haru_save_log',{p:Object.assign(payload(f,list[i]),{plan_id:f.planId||'',extra:f.x||i>0})});
     st.sel=f.date;await reload();toast('실행을 기록했어요');home()}),
-  logDel:()=>busy(async()=>{await call('haru_delete',{p_table:'logs',p_id:st.f.editLog});await reload();toast('기록을 지웠어요');home()}),
+  logDel:()=>busy(async()=>{await call('haru_delete',{p_table:'logs',p_id:st.f.editLog});await reload();toast('실행을 취소했어요');home()}),
   /* 일정 폼 */
   eKind:b=>{const f=st.f;f.ek=b.v;if(b.v==='여행'||b.v==='휴가·반차'){f.allDay=b.v==='여행'?true:f.allDay}render()},
   eAll:()=>{st.f.allDay=!st.f.allDay;render()},
