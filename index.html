@@ -133,7 +133,15 @@ textarea.f{height:96px;padding:12px 14px;resize:vertical;line-height:1.5}
 .resn input[type=time]{font:inherit;font-size:16px;height:36px;padding:0 8px;border-radius:10px;border:1px solid var(--line);background:#fff;color:var(--ink)}
 .resn .sw{width:auto;min-height:40px}
 .rescard{display:flex;flex-direction:column;gap:4px;background:var(--foodS);border:1.5px solid var(--food);border-radius:18px;padding:14px 16px}
-.rescard .rl{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:600;color:var(--foodT)}
+.rescard .rl{display:flex;align-items:flex-start;line-height:1.4;gap:6px;font-size:13px;font-weight:600;color:var(--foodT)}
+.rescard .rl svg{flex:none;margin-top:2px}
+.rescard.hasb{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:10px;align-items:center}
+.rescard .rcm{display:flex;flex-direction:column;gap:4px;min-width:0}
+.rkb{display:flex;flex-direction:column;gap:6px}
+.rkb button{min-height:34px;padding:0 10px;border-radius:999px;border:1.5px solid var(--food);background:#fff;font:inherit;font-size:13px;font-weight:600;color:var(--foodT);white-space:nowrap;cursor:pointer}
+.rkb button[aria-pressed=true]{background:var(--food);color:var(--ink)}
+.rkb button.no[aria-pressed=true]{background:#E7E4EE;border-color:#C9C4D6;color:var(--ink)}
+.rkb.done button[aria-pressed=false]{opacity:.45}
 .rescard .rt{font-size:19px;font-weight:600;line-height:1.45;color:var(--ink);word-break:keep-all;overflow-wrap:anywhere}
 .est{background:var(--bg);border-radius:14px;padding:10px 12px;display:flex;flex-direction:column;gap:6px;margin-top:-6px}
 .ei{border:0;background:#fff;border-radius:10px;padding:8px 10px;text-align:left;display:flex;flex-direction:column;gap:2px;font-size:13px;width:100%;color:var(--ink)}
@@ -165,7 +173,7 @@ nav.tab button[aria-current=page]{color:var(--ink);font-weight:600}
 <div id="toast" role="status" aria-live="polite"></div>
 <script>
 {
-const VER='2026-12-15.40';
+const VER='2026-12-16.41';
 const SB='https://zvmfuvwtuxeytnjqxzmi.supabase.co';
 const KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inp2bWZ1dnd0dXhleXRuanF4em1pIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTcyMDMyNDcsImV4cCI6MjExMjc3OTI0N30.hLEiijk3CeG4MKlaUC9o2bEUFUyI7m--AquZrVkc2MY';
 const ERR={TITLE:'내용을 적어 주세요',NOT_FOUND:'이미 지워졌거나 찾을 수 없어요',BAD_TABLE:'잘못된 요청이에요'};
@@ -714,8 +722,10 @@ function doneBox(l,tail){
 }
 function resCard(d,yd){
   const t=yd&&(yd.resolution||'').trim();if(!t)return '';
-  const lb='오늘의 다짐(어제의 나와 약속 지키기!)';
-  return `<section class="rescard" aria-label="${lb}"><p class="rl">${IC.flag||''}${lb}</p><p class="rt">${esc(t)}</p></section>`;
+  const lb='오늘의 다짐(어제의 나와 약속 지키기!)',lbh='오늘의 다짐<span style="white-space:nowrap">(어제의 나와 약속 지키기!)</span>';
+  const k=yd.res_kept,canMark=d<=today();
+  const btn=canMark?`<div class="rkb${k===true||k===false?' done':''}" role="group" aria-label="다짐을 지켰나요?"><button type="button" data-a="resKept" data-d="${yd.date}" data-v="1" aria-pressed="${k===true}">지켰어요🤗</button><button type="button" class="no" data-a="resKept" data-d="${yd.date}" data-v="0" aria-pressed="${k===false}">못 지켰어요🥲</button></div>`:'';
+  return `<section class="rescard${btn?' hasb':''}" aria-label="${lb}"><div class="rcm"><p class="rl">${IC.flag||''}<span>${lbh}</span></p><p class="rt">${esc(t)}</p></div>${btn}</section>`;
 }
 function vRow(r,d,fut){
   const x=r.p||r.logs[0],T=today();
@@ -1072,6 +1082,13 @@ const A={
   exec:b=>{const p=plan(b.id);if(p)openRec(p.category,'exec',st.sel,{planId:p.id,x:!!b.x,differ:!b.x})},
   asPlan:b=>busy(async()=>{const p=plan(b.id);if(!p)return;await call('haru_save_log',{p:Object.assign(payload({date:st.sel,cat:p.category},fromPlan(p)),{plan_id:p.id,extra:false})});await reload();render();toast('기록했어요. 눌러서 고칠 수 있어요')}),
   pmenu:b=>{st.sheet={k:'pmenu',id:b.id,d:st.view==='rec'&&st.f?st.f.date:st.sel,x:!!b.x};render()},
+  resKept:async b=>{
+    const day=D().days.find(x=>x.date===b.d);if(!day)return;
+    const want=b.v==='1',prev=day.res_kept,next=prev===want?null:want;
+    day.res_kept=next;render();
+    try{await call('haru_res_kept',{p_date:b.d,p_kept:next});toast(next===true?'어제의 나와 한 약속을 지켰어요! 🤗':next===false?'괜찮아요. 오늘 다시 해 봐요':'선택을 지웠어요')}
+    catch(e){day.res_kept=prev;render();toast('저장하지 못했어요. 다시 눌러 주세요')}
+  },
   pmAddMore:()=>{const id=st.sheet.id;st.sheet=null;A.exec({id,x:1})},
   pmDiffer:()=>{const id=st.sheet.id;st.sheet=null;if(st.view==='rec'&&st.f)A.fDiffer({id});else A.exec({id})},
   planEdit:()=>{const s=st.sheet,p=plan(s.id);st.sheet=null;openRec(p.category,'plan',s.d,{editPlan:p.id,date:p.repeat_weekly?p.date:s.d})},
