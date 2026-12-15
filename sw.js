@@ -9,7 +9,7 @@ self.addEventListener('push', (e) => {
     body: d.body || '오늘 하루결이 궁금해요',
     icon: 'icon-192.png',
     badge: 'icon-192.png',
-    tag: 'haru-daily',
+    tag: d.tag || 'haru-daily',
     data: { url: d.url || './' },
   }));
 });
