@@ -65,7 +65,7 @@ h3{margin:0;font:600 17px/1.3 'Hahmlet',serif;letter-spacing:-.02em}
 textarea.f{height:96px;padding:12px 14px;resize:vertical;line-height:1.5}
 .f.dsh{border:1.5px dashed #8E89A6}
 .chips{display:grid;gap:8px}
-.chip{min-height:44px;border-radius:12px;border:1px solid var(--line);background:#fff;font-size:14px;padding:0 4px;color:var(--ink)}
+.chip{min-height:44px;border-radius:12px;border:1px solid var(--line);background:#fff;font-size:14px;padding:0 4px;color:var(--ink);display:flex;align-items:center;justify-content:center;text-align:center}
 .chip[aria-pressed=true]{font-weight:600}
 .cm[aria-pressed=true]{background:var(--food);border-color:var(--food)}
 .cw[aria-pressed=true]{background:var(--move);border-color:var(--move);color:#fff}
@@ -88,8 +88,8 @@ textarea.f{height:96px;padding:12px 14px;resize:vertical;line-height:1.5}
 .evi{width:40px;height:40px;flex:none;border-radius:12px;background:var(--ink);color:var(--on);display:flex;align-items:center;justify-content:center}
 .warn{font-size:13px;font-weight:600;color:var(--foodT)}
 .note{font-size:12px;color:var(--mut);line-height:1.55}
-.ck{display:flex;align-items:flex-start;gap:10px;font-size:14px;font-weight:500;cursor:pointer}
-.ck input{width:20px;height:20px;margin:1px 0 0;accent-color:var(--ink);flex:none}
+.pwsave{display:flex;align-items:flex-start;gap:10px;font-size:14px;font-weight:500;cursor:pointer}
+.pwsave input{width:20px;height:20px;margin:1px 0 0;accent-color:var(--ink);flex:none}
 .lnk{border:0;background:none;padding:8px 6px;color:var(--move);font:inherit;font-size:12px;font-weight:600;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
 .est{background:var(--bg);border-radius:14px;padding:10px 12px;display:flex;flex-direction:column;gap:6px;margin-top:-6px}
 .ei{border:0;background:#fff;border-radius:10px;padding:8px 10px;text-align:left;display:flex;flex-direction:column;gap:2px;font-size:13px;width:100%;color:var(--ink)}
@@ -121,7 +121,7 @@ nav.tab button[aria-current=page]{color:var(--ink);font-weight:600}
 <div id="toast" role="status" aria-live="polite"></div>
 <script>
 {
-const VER='2026-12-15.6';
+const VER='2026-12-15.7';
 const SB='https://zvmfuvwtuxeytnjqxzmi.supabase.co';
 const KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inp2bWZ1dnd0dXhleXRuanF4em1pIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTcyMDMyNDcsImV4cCI6MjExMjc3OTI0N30.hLEiijk3CeG4MKlaUC9o2bEUFUyI7m--AquZrVkc2MY';
 const ERR={TITLE:'내용을 적어 주세요',NOT_FOUND:'이미 지워졌거나 찾을 수 없어요',BAD_TABLE:'잘못된 요청이에요'};
@@ -479,7 +479,7 @@ ${ring([{c:'#9AA6FF',done:1},{c:'#F2B33D',done:1},{c:'#E0607E',done:1},{c:'#807A
 <label class="l">닉네임<input class="f" name="nick" autocomplete="username" autocapitalize="off" maxlength="20" required value="${esc(store.get('haru_n')||'')}"></label>
 <label class="l">비밀번호<input class="f" name="pass" type="password" autocomplete="${up?'new-password':'current-password'}" required></label>
 ${up?`<label class="l">비밀번호 확인<input class="f" name="pass2" type="password" autocomplete="new-password" required></label><p class="note">닉네임과 비밀번호를 잊으면 찾을 방법이 없어요. 따로 적어 두세요.</p>`:''}
-<label class="ck"><input type="checkbox" name="save" ${store.get('haru_pwsave')!=='0'?'checked':''}><span>비밀번호 저장<span class="note" style="display:block">휴대폰·브라우저의 비밀번호 관리자에 저장해요</span></span></label>
+<label class="pwsave"><input type="checkbox" name="save" ${store.get('haru_pwsave')!=='0'?'checked':''}><span>비밀번호 저장<span class="note" style="display:block">휴대폰·브라우저의 비밀번호 관리자에 저장해요</span></span></label>
 ${st.aerr?`<p class="err" role="alert">${esc(st.aerr)}</p>`:''}
 <button class="btn big" type="submit" ${st.busy?'disabled':''}>${up?'계정 만들고 시작하기':'로그인'}</button>
 <p class="row note" style="justify-content:center">${IC.lock}내 기록은 내 계정에서만 보여요</p>
