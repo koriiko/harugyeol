@@ -189,7 +189,7 @@ nav.tab button[aria-current=page]{color:var(--ink);font-weight:600}
 <div id="toast" role="status" aria-live="polite"></div>
 <script>
 {
-const VER='2026-12-16.49';
+const VER='2026-12-16.50';
 const SB='https://zvmfuvwtuxeytnjqxzmi.supabase.co';
 const KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inp2bWZ1dnd0dXhleXRuanF4em1pIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTcyMDMyNDcsImV4cCI6MjExMjc3OTI0N30.hLEiijk3CeG4MKlaUC9o2bEUFUyI7m--AquZrVkc2MY';
 const ERR={TITLE:'내용을 적어 주세요',NOT_FOUND:'이미 지워졌거나 찾을 수 없어요',BAD_TABLE:'잘못된 요청이에요'};
@@ -759,17 +759,15 @@ function vRow(r,d,fut){
     return h+`</div></div>`;
   }
   {
-    const lk=sum(r.logs.map(l=>l.kcal)),dk=p.kcal!=null&&r.logs.some(l=>l.kcal!=null)?lk-p.kcal:0,dm=p.minutes?sum(r.logs.map(l=>l.minutes))-p.minutes:0;
-    let diff='',dc='var(--mut)';
-    if(isMeal(p)){if(Math.abs(dk)>=100){diff=`${num(Math.abs(dk))} kcal ${dk>0?'더 먹었어요':'덜 먹었어요'}`;dc=dk>0?'var(--foodT)':'var(--mut)'}}
-    else if(isWork(p)&&dm){diff=`${Math.abs(dm)}분 ${dm>0?'더':'덜'} 움직였어요`;dc=dm>0?'var(--move)':'var(--mut)'}
-    const lg=[...r.logs].sort((a,b)=>(!!a.extra)-(!!b.extra)),same=lg.some(l=>!l.extra&&text(l)===text(p));
-    // 운동: 계획한 시간과 실행한 총 시간만 비교
-    const wcmp=isWork(p)&&p.minutes?`계획 ${p.minutes}분 · 실행 ${sum(lg.map(l=>l.minutes))}분`:'';
+    const lg=[...r.logs].sort((a,b)=>(!!a.extra)-(!!b.extra));
+    // 계획 대비 한 줄: 계획대로 / ○ kcal(분) 더·덜 — 계획과 똑같으면 줄을 만들지 않아요
+    let st2='',sc='var(--mut)',dv=null;
+    if(isMeal(p)&&p.kcal!=null&&lg.some(l=>l.kcal!=null)){dv=sum(lg.map(l=>l.kcal))-p.kcal;st2=dv===0?'계획대로':`${num(Math.abs(dv))} kcal ${dv>0?'더':'덜'} 먹었어요`;sc=dv>0?'var(--foodT)':'var(--mut)'}
+    else if(isWork(p)&&p.minutes){dv=sum(lg.map(l=>l.minutes))-p.minutes;st2=dv===0?'계획대로':`${Math.abs(dv)}분 ${dv>0?'더':'덜'} 움직였어요`;sc=dv>0?'var(--move)':'var(--mut)'}
+    const exact=lg.length===1&&text(lg[0])===text(p)&&!dv;
     const menu=`<button type="button" class="ib" data-a="pmenu" data-id="${p.id}" aria-label="${esc(text(p))} 메뉴: 더 한 것 추가·계획 고치기">${IC.dots}</button>`;
     h+=lg.map((l,i)=>doneBox(l,i===lg.length-1?menu:'<span class="ib" aria-hidden="true"></span>')).join('');
-    if(wcmp){if(diff||lg.length>1)h+=`<p class="pmeta"><span class="pmt">${wcmp}${p.repeat_weekly?' · 매주':''}</span>${diff?`<b style="color:${dc}">${diff}</b>`:'<b style="color:var(--move)">계획만큼 움직였어요</b>'}</p>`}
-    else if(!same||diff)h+=`<p class="pmeta"><span class="pmt">${'계획 '+esc(text(p))+(pk?' · '+pk:'')}${p.repeat_weekly?' · 매주':''}</span>${diff?`<b style="color:${dc}">${diff}</b>`:''}</p>`;
+    if(st2&&!exact)h+=`<p class="pmeta"><b style="color:${sc}">${st2}</b></p>`;
   }
   return h+`</div></div>`;
 }
