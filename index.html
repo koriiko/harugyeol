@@ -104,6 +104,11 @@ textarea.f{height:96px;padding:12px 14px;resize:vertical;line-height:1.5}
 .q{min-height:36px;padding:0 12px;border-radius:18px;border:1px solid var(--line);background:#fff;font-size:13px;color:var(--ink)}
 .q{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .wgs{display:flex;flex-direction:column;gap:8px}
+.rpw{display:flex;flex-wrap:wrap;gap:6px;margin-top:-6px}
+.rpd{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin-top:-4px}
+.rpc{min-height:32px;padding:0 11px;border-radius:16px;border:1px solid var(--line);background:#fff;font:inherit;font-size:13px;color:var(--ink);cursor:pointer;white-space:nowrap}
+.rpd .rpc{padding:0}
+.rpc[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:#fff;font-weight:600}
 .tdr{display:grid;grid-template-columns:minmax(0,1fr) 124px;gap:8px;align-items:center}
 .tdr.x{grid-template-columns:minmax(0,1fr) 124px 28px}
 .tdr .f[type=time]{padding:0 6px}
@@ -189,7 +194,7 @@ nav.tab button[aria-current=page]{color:var(--ink);font-weight:600}
 <div id="toast" role="status" aria-live="polite"></div>
 <script>
 {
-const VER='2026-12-16.55';
+const VER='2026-12-17.56';
 const SB='https://zvmfuvwtuxeytnjqxzmi.supabase.co';
 const KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inp2bWZ1dnd0dXhleXRuanF4em1pIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTcyMDMyNDcsImV4cCI6MjExMjc3OTI0N30.hLEiijk3CeG4MKlaUC9o2bEUFUyI7m--AquZrVkc2MY';
 const ERR={TITLE:'내용을 적어 주세요',NOT_FOUND:'이미 지워졌거나 찾을 수 없어요',BAD_TABLE:'잘못된 요청이에요'};
@@ -519,9 +524,15 @@ function signOutLocal(){st.auth='login';st.aerr='';st.token=null;sess.set('haru_
 
 /* ---------- 데이터 계산 ---------- */
 const D=()=>st.data||{plans:[],skips:[],logs:[],events:[],days:[],periods:[]};
+// 반복 요일: 비어 있으면 예전처럼 계획 날짜와 같은 요일
+const repDays=p=>p.repeat_days&&p.repeat_days.length?p.repeat_days.map(Number):[dow(p.date)];
+function repKind(days){const k=[...days].sort().join(',');return days.length===1?'weekly':k==='1,2,3,4,5'?'weekdays':k==='0,6'?'weekend':'custom'}
+function repLabel(p,long){if(!p.repeat_weekly)return '';const d=repDays(p),k=repKind(d);
+  if(k==='weekly')return long?`매주 ${DOW[d[0]]}요일`:'매주';if(k==='weekdays')return '평일';if(k==='weekend')return '주말';if(d.length===7)return '매일';
+  return [1,2,3,4,5,6,0].filter(x=>d.includes(x)).map(x=>DOW[x]).join('·')}
 function occ(d){
   const sk=new Set(D().skips.map(k=>k.plan_id+'|'+k.date));
-  return D().plans.filter(p=>p.repeat_weekly?(p.date<=d&&(!p.until||d<=p.until)&&dow(p.date)===dow(d)&&!sk.has(p.id+'|'+d)):p.date===d).sort(byTime);
+  return D().plans.filter(p=>p.repeat_weekly?(p.date<=d&&(!p.until||d<=p.until)&&repDays(p).includes(dow(d))&&!sk.has(p.id+'|'+d)):p.date===d).sort(byTime);
 }
 const logsOn=d=>D().logs.filter(l=>l.date===d).sort(byTime);
 function rowsOn(d){
@@ -751,7 +762,7 @@ function vRow(r,d,fut){
   let h=`<div class="tl"><div><p class="d tm">${esc(x.time||'')}</p><p class="cat" style="color:${catColor(x)}">${esc(catName(x))}</p></div><div class="col">`;
   if(!r.p)return h+doneBox(r.logs[0],`<button type="button" class="ib" data-a="logEdit" data-id="${r.logs[0].id}" aria-label="${esc(text(r.logs[0]))} 기록 고치기">${IC.dots}</button>`)+(isMeal(r.logs[0])?`<p class="pmeta"><span class="pmt">계획에 없었어요</span></p>`:'')+`</div></div>`;
   const p=r.p,pk=p.kcal!=null?num(p.kcal)+' kcal':'';
-  const rep=p.repeat_weekly?'<span class="tag" style="background:var(--moveS);color:var(--move)">매주</span>':'';
+  const rep=p.repeat_weekly?`<span class="tag" style="background:var(--moveS);color:var(--move)">${repLabel(p)}</span>`:'';
   if(!r.logs.length&&!fut){
     h+=`<div class="pl pla"><span class="plt"><b>계획</b>${esc(text(p))}${rep}${pk?`<span class="kc">${pk}</span>`:''}</span><span class="acts"><button type="button" class="btn xs" data-a="asPlan" data-id="${p.id}" aria-label="${esc(text(p))} 실행">실행</button><button type="button" class="btn xs o" data-a="pmenu" data-id="${p.id}" data-x="1" aria-label="${esc(text(p))} 미실행·수정">미실행·수정</button></span></div>`;
     if(d<T)h+=`<p class="pmeta"><span class="pmt">아직 실행 기록이 없어요</span></p>`;
@@ -809,6 +820,11 @@ function expand(f,c){
   if(f.cat!=='workout')return [c];
   return (c.groups||[]).map(g=>({time:c.time||'',sub:g.other?((g.sub||'').trim()||'기타'):g.sub,title:g.title||'',minutes:g.minutes||'',kcal:g.kcal||'',fromPlan:false}));
 }
+function setRep(f,p){if(!p||!p.repeat_weekly){f.rep='none';f.repDays=[];return}const d=repDays(p);f.rep=repKind(d);f.repDays=[...d]}
+// 저장할 반복 정보
+function repBody(f){const r=f.rep||'none';if(r==='none')return {repeat_weekly:false,repeat_days:null};
+  const d=r==='weekly'?[dow(f.date)]:r==='weekdays'?[1,2,3,4,5]:r==='weekend'?[0,6]:[...(f.repDays||[])].sort();
+  return d.length?{repeat_weekly:true,repeat_days:d}:{repeat_weekly:false,repeat_days:null}}
 function blank(cat,date,p,mode){
   const T=today(),src=mode==='plan'?planCov(date):logsOn(date).filter(isMeal);
   if(cat==='workout')return {time:p?p.time||'':date===T&&mode!=='plan'?nowHM():'',groups:p?[grp(p.sub||'기타','','','')]:[]};
@@ -822,9 +838,9 @@ function openRec(cat,mode,date,opt){
   opt=opt||{};
   st.f={kind:'rec',cat,mode,date,planId:opt.planId||null,editPlan:opt.editPlan||null,editLog:opt.editLog||null,items:[],open:true,idx:null,pick:{},x:!!opt.x,loaded:false,differ:false,repeat:false,cur:blank(cat,date,opt.planId?plan(opt.planId):null,mode),subAuto:!opt.planId&&!opt.editPlan&&!opt.editLog&&!opt.x};
   const f=st.f;
-  if(f.editPlan&&cat==='todo'){const p=plan(f.editPlan);f.mode='plan';f.date=opt.date||p.date;f.repeat=!!p.repeat_weekly;f.cur={rows:[{title:p.title||'',time:p.time||''}]}}
-  else if(f.editPlan&&cat==='workout'){const p=plan(f.editPlan);f.mode='plan';f.date=opt.date||p.date;f.repeat=!!p.repeat_weekly;f.cur={time:p.time||'',groups:[rowGrp(p)]}}
-  else if(f.editPlan){const p=plan(f.editPlan);f.mode='plan';f.date=opt.date||p.date;f.repeat=!!p.repeat_weekly;f.cur={sub:p.sub||'',time:p.time||'',title:isMeal(p)?p.title:(p.title===p.sub?'':p.title),kcal:p.kcal==null?'':String(p.kcal),minutes:p.minutes==null?'':String(p.minutes)}}
+  if(f.editPlan&&cat==='todo'){const p=plan(f.editPlan);f.mode='plan';f.date=opt.date||p.date;setRep(f,p);f.cur={rows:[{title:p.title||'',time:p.time||''}]}}
+  else if(f.editPlan&&cat==='workout'){const p=plan(f.editPlan);f.mode='plan';f.date=opt.date||p.date;setRep(f,p);f.cur={time:p.time||'',groups:[rowGrp(p)]}}
+  else if(f.editPlan){const p=plan(f.editPlan);f.mode='plan';f.date=opt.date||p.date;setRep(f,p);f.cur={sub:p.sub||'',time:p.time||'',title:isMeal(p)?p.title:(p.title===p.sub?'':p.title),kcal:p.kcal==null?'':String(p.kcal),minutes:p.minutes==null?'':String(p.minutes)}}
   if(f.editLog&&cat==='todo'){const l=logById(f.editLog);f.mode='exec';f.date=l.date;f.planId=l.plan_id;f.cur={rows:[{title:l.title||'',time:l.time||''}]}}
   else if(f.editLog&&cat==='workout'){const l=logById(f.editLog);f.mode='exec';f.date=l.date;f.planId=l.plan_id;f.cur={time:l.time||'',groups:[rowGrp(l)]}}
   else if(f.editLog){const l=logById(f.editLog);f.mode='exec';f.date=l.date;f.planId=l.plan_id;f.cur={sub:l.sub||'',time:l.time||'',title:isMeal(l)?l.title:(l.title===l.sub?'':l.title),kcal:l.kcal==null?'':String(l.kcal),minutes:l.minutes==null?'':String(l.minutes)}}
@@ -886,8 +902,10 @@ function vRec(){
   let h=hd(CATN[f.cat]||'운동')+`<div class="pg nf" style="padding-top:12px">`;
   if(!f.editLog&&!f.editPlan)h+=`<div class="seg" role="group" aria-label="계획 또는 실행"><button type="button" data-a="fMode" data-v="plan" aria-pressed="${f.mode==='plan'}">계획</button><button type="button" data-a="fMode" data-v="exec" aria-pressed="${f.mode==='exec'}">실행</button></div>`;
   if(f.mode==='plan'){
-    h+=`<div class="sb" style="margin-top:-4px;min-height:36px"><p class="sub">${full(f.date)} 계획</p><button type="button" class="sw" role="switch" aria-checked="${f.repeat}" data-a="fRepeat" style="width:auto;min-height:36px;font-size:14px">매주 ${DOW[dow(f.date)]}요일 반복<i></i></button></div>`;
-    if(f.editPlan&&f.repeat)h+=`<p class="note">반복 계획을 고치면 모든 주에 함께 바뀌어요. 이날만 바꾸려면 계획 메뉴에서 '다른 날로 옮기기'를 쓰세요.</p>`;
+    const rk=f.rep||'none',RO=[['none','반복 안 함'],['weekly',`매주 ${DOW[dow(f.date)]}`],['weekdays','평일'],['weekend','주말'],['custom','선택']];
+    h+=`<p class="sub" style="margin-top:-4px">${full(f.date)} 계획</p><div class="rpw" role="group" aria-label="반복">${RO.map(([v,t])=>`<button type="button" class="rpc" data-a="fRep" data-v="${v}" aria-pressed="${rk===v}">${t}</button>`).join('')}</div>`;
+    if(rk==='custom')h+=`<div class="rpd" role="group" aria-label="반복할 요일">${[1,2,3,4,5,6,0].map(x=>`<button type="button" class="rpc" data-a="fRepDay" data-v="${x}" aria-pressed="${(f.repDays||[]).includes(x)}">${DOW[x]}</button>`).join('')}</div>`;
+    if(f.editPlan&&rk!=='none')h+=`<p class="note">반복 계획을 고치면 모든 주에 함께 바뀌어요. 이날만 바꾸려면 계획 메뉴에서 '다른 날로 옮기기'를 쓰세요.</p>`;
     if(!f.editPlan&&f.cat!=='meal'){const ps=occ(f.date).filter(p=>p.category===f.cat);if(ps.length)h+=`<div class="col"><span class="sub" style="font-weight:500">${md(f.date)}에 세운 ${CATN[f.cat]} 계획</span>${ps.map(p=>`<div class="pl"><b>계획</b><span class="grow">${esc(text(p))}</span><span class="kc">${p.time||''}</span><button type="button" class="ib" data-a="pEditIn" data-id="${p.id}" aria-label="${esc(text(p))} 계획 고치기">${IC.pen}</button></div>`).join('')}</div>`}
     h+=fields(f)+`</div><div style="max-width:480px;margin:0 auto;padding:0 20px calc(28px + env(safe-area-inset-bottom))">${f.saved&&!f.editPlan&&f.cat!=='todo'?`<div class="bar2"><button type="button" class="btn o big" data-a="fDone">다 세웠어요</button><button type="button" class="btn big" data-a="fSavePlan" ${st.busy?'disabled':''}>계획 저장하기</button></div>`:`<button type="button" class="btn big" data-a="fSavePlan" ${st.busy?'disabled':''}>${f.editPlan?'계획 고치기':'계획 저장하기'}</button>`}</div>`;
     return h;
@@ -1044,7 +1062,7 @@ function vSheet(){
 <div class="three"><button type="button" class="btn ds" data-a="newRec" data-c="meal" data-m="plan" data-d="${d}" aria-label="식단 계획">${pt}식단</button><button type="button" class="btn ds" data-a="newRec" data-c="workout" data-m="plan" data-d="${d}" aria-label="운동 계획">${pt}운동</button><button type="button" class="btn ds" data-a="newRec" data-c="todo" data-m="plan" data-d="${d}" aria-label="할 일 계획">${pt}할 일</button></div>
 ${fut?`<p class="note">실행은 그날이 되면 기록할 수 있어요.</p>`:`<div class="three"><button type="button" class="btn o" data-a="newRec" data-c="meal" data-m="exec" data-d="${d}" aria-label="식단 실행 기록">${et}식단</button><button type="button" class="btn o" data-a="newRec" data-c="workout" data-m="exec" data-d="${d}" aria-label="운동 실행 기록">${et}운동</button><button type="button" class="btn o" data-a="newRec" data-c="todo" data-m="exec" data-d="${d}" aria-label="할 일 실행 기록">${et}할 일</button></div>`}
 <button type="button" class="btn o" data-a="newEv" style="margin-top:6px">${IC.cal.replace('width="20" height="20"','width="18" height="18"')}일정 추가</button>`}
-  if(s.k==='pmenu'){const p=plan(s.id);if(!p)return '';b=`<h3>${esc(text(p))}</h3><p class="sub">${full(s.d)}${p.repeat_weekly?', 매주 반복 계획':''}</p>`;
+  if(s.k==='pmenu'){const p=plan(s.id);if(!p)return '';b=`<h3>${esc(text(p))}</h3><p class="sub">${full(s.d)}${p.repeat_weekly?`, ${repLabel(p,true)} 반복 계획`:''}</p>`;
     if(s.confirm)b+=`<p style="font-size:14px">${s.confirm==='all'?'반복 계획 전체를 지울까요? 지난 실행 기록은 남아요.':'이 계획을 지울까요?'}</p><div class="two"><button type="button" class="btn o" data-a="shClose">취소</button><button type="button" class="btn red o" data-a="planDel">지우기</button></div>`;
     else if(s.x){const it=[`<button type="button" class="btn o" data-a="pmDiffer">다르게 ${isMeal(p)?'먹었어요':'했어요'}</button>`,`<button type="button" class="btn o" data-a="planEdit">계획 고치기</button>`,`<button type="button" class="btn o" data-a="moveAsk">다른 날로 옮기기</button>`,p.repeat_weekly?`<button type="button" class="btn o" data-a="planSkip">이날만 빼기</button>`:`<button type="button" class="btn o red" data-a="delAsk" data-v="one">계획 지우기</button>`];if(p.repeat_weekly)it.push(`<button type="button" class="btn o red" data-a="delAsk" data-v="all" style="grid-column:1/-1">반복 전체 지우기</button>`);b+=`<p class="note" style="margin-top:-4px">다르게 했거나, 하지 못했다면 골라 주세요.</p><div class="two">${it.join('')}</div>`}
     else{const done=logsOn(s.d).some(l=>l.plan_id===p.id);const it=[...(done?[`<button type="button" class="btn" data-a="pmAddMore" style="grid-column:1/-1">${IC.plus}더 한 것 추가</button>`]:[]),`<button type="button" class="btn o" data-a="planEdit">${done?'계획 고치기':'고치기'}</button>`,`<button type="button" class="btn o" data-a="moveAsk">다른 날로 옮기기</button>`];if(p.repeat_weekly)it.push(`<button type="button" class="btn o" data-a="planSkip">이날만 빼기</button>`,`<button type="button" class="btn o red" data-a="delAsk" data-v="all">반복 전체 지우기</button>`);else it.push(`<button type="button" class="btn o red" data-a="delAsk" data-v="one" style="grid-column:1/-1">지우기</button>`);b+=`<div class="two">${it.join('')}</div>`}}
@@ -1144,7 +1162,7 @@ const A={
   planEdit:()=>{const s=st.sheet,p=plan(s.id);st.sheet=null;openRec(p.category,'plan',s.d,{editPlan:p.id,date:p.repeat_weekly?p.date:s.d})},
   moveAsk:()=>{st.sheet={k:'move',id:st.sheet.id,d:st.sheet.d,to:add(st.sheet.d,1)};render()},
   planMove:()=>busy(async()=>{const s=st.sheet,p=plan(s.id),to=(sheetEl.querySelector('[data-s=to]')||{}).value;if(!p||!to)return;
-    if(p.repeat_weekly){await call('haru_skip',{p_plan:p.id,p_date:s.d,p_on:true});await call('haru_save_plan',{p:Object.assign(payload({date:to,cat:p.category},fromPlan(p)),{repeat_weekly:false})})}
+    if(p.repeat_weekly){await call('haru_skip',{p_plan:p.id,p_date:s.d,p_on:true});await call('haru_save_plan',{p:Object.assign(payload({date:to,cat:p.category},fromPlan(p)),{repeat_weekly:false,repeat_days:null})})}
     else await call('haru_save_plan',{p:Object.assign({},p,{date:to,kcal:p.kcal==null?'':p.kcal,minutes:p.minutes==null?'':p.minutes})});
     st.sheet=null;await reload();render();toast(md(to)+'로 옮겼어요')}),
   planSkip:()=>busy(async()=>{const s=st.sheet;await call('haru_skip',{p_plan:s.id,p_date:s.d,p_on:true});st.sheet=null;await reload();render();toast('이날만 뺐어요')}),
@@ -1166,12 +1184,13 @@ const A={
     if(st.f.cat==='workout'&&b.v==='기타'){c.subOther=true;if(MOVES.includes(c.sub))c.sub=''}else{c.subOther=false;c.sub=b.v}st.f.subAuto=false;render();if(b.v==='기타'){const i=document.querySelector('[data-f="cur.sub"]');if(i)i.focus()}},
   fDate:async b=>{st.f.date=b.d;await ensure(b.d,b.d);autoSub();render()},
   fWk:async b=>{st.f.date=add(st.f.date,+b.n);await ensure(monday(st.f.date),add(monday(st.f.date),6));autoSub();render()},
-  fRepeat:()=>{st.f.repeat=!st.f.repeat;render()},
+  fRep:b=>{const f=st.f;f.rep=b.v;if(b.v==='custom'&&!(f.repDays||[]).length)f.repDays=[dow(f.date)];render()},
+  fRepDay:b=>{const f=st.f,x=+b.v,d=f.repDays||[];f.repDays=d.includes(x)?d.filter(y=>y!==x):[...d,x];render()},
   // 할 일 추가: 적어 둔 줄은 바로 저장하고 새 줄을 열어요 (계획·실행을 새로 적을 때)
   tAdd:()=>busy(async()=>{const f=st.f,c=f.cur,plain=!f.editPlan&&!f.editLog&&!f.planId&&!f.x&&!(f.items&&f.items.length);
     const dt=f.mode!=='plan'&&f.date===today()?nowHM():'',rows=expand(f,c);
     if(plain&&rows.length){
-      for(const r of rows){if(f.mode==='plan')await call('haru_save_plan',{p:Object.assign(payload(f,r),{repeat_weekly:f.repeat})});else await call('haru_save_log',{p:Object.assign(payload(f,r),{plan_id:'',extra:false})})}
+      for(const r of rows){if(f.mode==='plan')await call('haru_save_plan',{p:Object.assign(payload(f,r),repBody(f))});else await call('haru_save_log',{p:Object.assign(payload(f,r),{plan_id:'',extra:false})})}
       st.sel=f.date;await ensure(monday(f.date),add(monday(f.date),6));await reload();f.saved=(f.saved||0)+rows.length;c.rows=[{title:'',time:dt}];
       toast(rows.length>1?`${rows.length}개를 저장했어요`:`'${rows[0].title}' 저장했어요`);
     }else if(!plain)c.rows.push({title:'',time:dt});
@@ -1190,10 +1209,11 @@ const A={
   fItemDel:b=>{const f=st.f;f.items.splice(+b.i,1);if(!f.items.length){f.open=true;f.loaded=false}f.idx=null;render()},
   fSavePlan:()=>busy(async()=>{const f=st.f,c=f.cur;if(!hasContent(f,c)){if(f.cat==='todo'&&f.saved&&!f.editPlan){toast('계획을 저장했어요');st.f=null;home();return}toast(f.cat==='meal'?'메뉴를 적어 주세요':f.cat==='todo'?'할 일을 적어 주세요':'운동 종류를 골라 주세요');return}
     const rows=expand(f,c);
-    for(let i=0;i<rows.length;i++){const body=Object.assign(payload(f,rows[i]),{repeat_weekly:f.repeat});if(f.editPlan&&i===0)body.id=f.editPlan;await call('haru_save_plan',{p:body})}st.sel=f.date;await ensure(monday(f.date),add(monday(f.date),6));await reload();
+    if(f.rep==='custom'&&!(f.repDays||[]).length){toast('반복할 요일을 골라 주세요');return}
+    for(let i=0;i<rows.length;i++){const body=Object.assign(payload(f,rows[i]),repBody(f));if(f.editPlan&&i===0)body.id=f.editPlan;await call('haru_save_plan',{p:body})}st.sel=f.date;await ensure(monday(f.date),add(monday(f.date),6));await reload();
     if(f.editPlan){toast('계획을 고쳤어요');home();return}
     if(f.cat==='todo'){toast('계획을 저장했어요');st.f=null;home();return}
-    f.saved=(f.saved||0)+1;f.repeat=false;f.pick={};f.cur=blank(f.cat,f.date,null,'plan');f.subAuto=true;
+    f.saved=(f.saved||0)+1;f.rep='none';f.repDays=[];f.pick={};f.cur=blank(f.cat,f.date,null,'plan');f.subAuto=true;
     setTimeout(()=>{render();window.scrollTo(0,0)},0);toast('계획을 세웠어요. 이어서 더 세울 수 있어요')}),
   fDone:()=>home(),
   fSaveExec:()=>busy(async()=>{const f=st.f;
