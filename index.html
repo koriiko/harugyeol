@@ -135,6 +135,7 @@ textarea.f{height:96px;padding:12px 14px;resize:vertical;line-height:1.5}
 .note{font-size:12px;color:var(--mut);line-height:1.55}
 .pwsave{display:flex;align-items:flex-start;gap:10px;font-size:14px;font-weight:500;cursor:pointer}
 .pwsave input{width:20px;height:20px;margin:1px 0 0;accent-color:var(--ink);flex:none}
+.pwrow{display:flex;gap:18px;flex-wrap:wrap}
 .pg>.credit{margin-top:auto;padding-top:8px}
 .credit{font-size:11px;line-height:1.4;color:var(--mut);text-align:center;letter-spacing:.02em;margin:4px 0 0}
 .three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
@@ -188,7 +189,7 @@ nav.tab button[aria-current=page]{color:var(--ink);font-weight:600}
 <div id="toast" role="status" aria-live="polite"></div>
 <script>
 {
-const VER='2026-12-16.46';
+const VER='2026-12-16.47';
 const SB='https://zvmfuvwtuxeytnjqxzmi.supabase.co';
 const KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inp2bWZ1dnd0dXhleXRuanF4em1pIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTcyMDMyNDcsImV4cCI6MjExMjc3OTI0N30.hLEiijk3CeG4MKlaUC9o2bEUFUyI7m--AquZrVkc2MY';
 const ERR={TITLE:'내용을 적어 주세요',NOT_FOUND:'이미 지워졌거나 찾을 수 없어요',BAD_TABLE:'잘못된 요청이에요'};
@@ -690,7 +691,7 @@ ${ring([{c:'#9AA6FF',done:1},{c:'#F2B33D',done:1},{c:'#E0607E',done:1},{c:'#807A
 <label class="l">비밀번호<input class="f" name="pass" type="password" autocomplete="${up?'new-password':'current-password'}" required value="${sv?SAVED:''}"></label>
 ${sv?`<p class="note" style="margin-top:-6px">저장된 비밀번호로 로그인해요. 다른 비밀번호를 쓰려면 지우고 새로 입력하세요.</p>`:''}
 ${up?`<label class="l">비밀번호 확인<input class="f" name="pass2" type="password" autocomplete="new-password" required></label><p class="note">닉네임과 비밀번호를 잊으면 찾을 방법이 없어요. 따로 적어 두세요.</p>`:''}
-<label class="pwsave"><input type="checkbox" name="save" ${store.get('haru_pwsave')!=='0'?'checked':''}><span>비밀번호 저장<span class="note" style="display:block">이 기기에서는 다음부터 비밀번호를 입력하지 않아도 돼요</span></span></label>
+<div class="col" style="gap:4px"><div class="pwrow"><label class="pwsave"><input type="checkbox" name="save" ${store.get('haru_pwsave')!=='0'?'checked':''}><span>비밀번호 저장</span></label><label class="pwsave"><input type="checkbox" name="auto" ${store.get('haru_pwsave')!=='0'&&store.get('haru_auto')!=='0'?'checked':''}><span>자동 로그인</span></label></div><p class="note" style="word-break:keep-all">자동 로그인을 켜면 이 기기에서 앱을 열 때 바로 시작해요. 로그아웃하면 꺼져요.</p></div>
 ${st.aerr?`<p class="err" role="alert">${esc(st.aerr)}</p>`:''}
 <button class="btn big" type="submit" ${st.busy?'disabled':''}>${up?'계정 만들고 시작하기':'로그인'}</button>
 <p class="row note" style="justify-content:center">${IC.lock}내 기록은 내 계정에서만 보여요</p>${CREDIT}
@@ -1217,7 +1218,7 @@ document.addEventListener('input',ev=>{
 });
 document.addEventListener('focusin',ev=>{const t=ev.target;if(t.name==='pass'&&t.value===SAVED)t.value=''});
 document.addEventListener('focusout',ev=>{const t=ev.target;if(t.name==='pass'&&!t.value&&st.view==='login'&&st.auth==='login'&&savedLogin())t.value=SAVED});
-document.addEventListener('change',async ev=>{
+document.addEventListener('change',async ev=>{const _t=ev.target;if(_t&&_t.form&&_t.name==='auto'&&_t.checked&&_t.form.save)_t.form.save.checked=true;if(_t&&_t.form&&_t.name==='save'&&!_t.checked&&_t.form.auto)_t.form.auto.checked=false;
   const t=ev.target;
   if((t.dataset.ntf==='time'||t.dataset.ntf==='rtime')&&st.ntf){const k=t.dataset.ntf==='rtime'?'res':'daily';if(!t.value)return;if(k==='res')st.ntf.rtime=t.value;else st.ntf.time=t.value;
     document.querySelectorAll(`[data-ntf=${t.dataset.ntf}]`).forEach(x=>{if(x!==t)x.value=t.value});
@@ -1227,7 +1228,7 @@ document.addEventListener('change',async ev=>{
 document.addEventListener('submit',async ev=>{
   const fm=ev.target,k=fm.dataset.form;if(!k)return;ev.preventDefault();
   if(k==='auth'){
-    const nick=fm.nick.value.trim(),pass=fm.pass.value,up=st.auth==='signup',save=!!(fm.save&&fm.save.checked);store.set('haru_pwsave',save?'1':'0');
+    const nick=fm.nick.value.trim(),pass=fm.pass.value,up=st.auth==='signup',auto=!!(fm.auto&&fm.auto.checked),save=!!(fm.save&&fm.save.checked)||auto;store.set('haru_pwsave',save?'1':'0');store.set('haru_auto',auto?'1':'0');
     if(up&&fm.pass2&&fm.pass2.value!==pass){st.aerr='비밀번호 확인이 맞지 않아요';render();return}
     if(!nick||!pass){st.aerr='닉네임과 비밀번호를 넣어 주세요';render();return}
     const sv=savedLogin();
@@ -1257,7 +1258,16 @@ if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(
 (async()=>{
   try{history.replaceState({v:'home'},'')}catch(e){}
   const old=store.get('haru_t');if(old){store.set('haru_t',null);rpc('haru_logout',{p_token:old}).catch(()=>{})}
-  if(!st.token){st.view='login';render();return}
+  if(!st.token){
+    const sv=savedLogin();
+    if(sv&&store.get('haru_pwsave')!=='0'&&store.get('haru_auto')!=='0'){
+      st.view='boot';render();
+      try{st.token=sv.t;st.nick=sv.n;sess.set('haru_t',sv.t);await ensure(monday(st.sel),add(monday(st.sel),13));st.view='home';render();return}
+      catch(e){st.token=null;sess.set('haru_t',null);st.data=null;st.range=null;st.view='login';st.auth='login';
+        if(e.message==='다시 로그인해 주세요'){forgetSaved();st.aerr='자동 로그인 정보가 만료됐어요. 비밀번호를 입력해 주세요'}else st.aerr='자동 로그인을 하지 못했어요. 인터넷 연결을 확인하고 로그인을 눌러 주세요';
+        render();return}
+    }
+    st.view='login';render();return}
   try{await ensure(monday(st.sel),add(monday(st.sel),13));st.view='home'}catch(e){if(st.token)toast(e.message);if(!st.data&&st.token){st.view='home'}}
   render();
 })();
