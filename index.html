@@ -82,6 +82,8 @@ h3{margin:0;font:600 17px/1.3 'Hahmlet',serif;letter-spacing:-.02em}
 .tl{display:grid;grid-template-columns:48px minmax(0,1fr);gap:10px}
 .tm{font-size:15px;font-weight:600}
 .cat{font-size:12px;font-weight:600}
+.rpl{margin-top:3px;font-size:10.5px;font-weight:600;color:var(--move);line-height:1.3;word-break:keep-all;overflow-wrap:anywhere}
+.rpl svg{vertical-align:-1px;margin-right:2px}
 .tl>div:first-child{padding-top:10px}
 .tl .tm:empty{display:none}
 .tl .tm:empty+.cat{margin-top:4px}
@@ -197,7 +199,7 @@ nav.tab button[aria-current=page]{color:var(--ink);font-weight:600}
 <div id="toast" role="status" aria-live="polite"></div>
 <script>
 {
-const VER='2026-12-17.58';
+const VER='2026-12-17.59';
 const SB='https://zvmfuvwtuxeytnjqxzmi.supabase.co';
 const KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inp2bWZ1dnd0dXhleXRuanF4em1pIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTcyMDMyNDcsImV4cCI6MjExMjc3OTI0N30.hLEiijk3CeG4MKlaUC9o2bEUFUyI7m--AquZrVkc2MY';
 const ERR={TITLE:'내용을 적어 주세요',NOT_FOUND:'이미 지워졌거나 찾을 수 없어요',BAD_TABLE:'잘못된 요청이에요'};
@@ -240,6 +242,7 @@ const IC={
  plus:sv(14,'<path d="M12 5v14M5 12h14"/>',2.6),
  plusL:sv(20,'<path d="M12 5v14M5 12h14"/>',2.4),
  triC:c=>`<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="${c||'currentColor'}" stroke-width="2.6" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M12 5.5L20 18.5H4Z"/></svg>`,
+ repeatS:sv(10,'<path d="M17 2l3 3-3 3"/><path d="M4 11V9a4 4 0 0 1 4-4h12"/><path d="M7 22l-3-3 3-3"/><path d="M20 13v2a4 4 0 0 1-4 4H4"/>',2.4),
  repeat:sv(15,'<path d="M17 2l3 3-3 3"/><path d="M4 11V9a4 4 0 0 1 4-4h12"/><path d="M7 22l-3-3 3-3"/><path d="M20 13v2a4 4 0 0 1-4 4H4"/>',2),
  plusC:c=>`<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="${c||'currentColor'}" stroke-width="2.8" stroke-linecap="round" aria-hidden="true" style="flex:none"><path d="M12 5v14M5 12h14"/></svg>`,
  check:c=>`<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="${c||'currentColor'}" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M5 12.5l4.5 4.5L19 7"/></svg>`,
@@ -763,10 +766,10 @@ function resCard(d,yd){
 }
 function vRow(r,d,fut){
   const x=r.p||r.logs[0],T=today();
-  let h=`<div class="tl"><div><p class="d tm">${esc(x.time||'')}</p><p class="cat" style="color:${catColor(x)}">${esc(catName(x))}</p></div><div class="col">`;
+  let h=`<div class="tl"><div><p class="d tm">${esc(x.time||'')}</p><p class="cat" style="color:${catColor(x)}">${esc(catName(x))}</p>${r.p&&r.p.repeat_weekly?`<p class="rpl">${IC.repeatS}${repLabel(r.p)}</p>`:''}</div><div class="col">`;
   if(!r.p)return h+doneBox(r.logs[0],`<button type="button" class="ib" data-a="logEdit" data-id="${r.logs[0].id}" aria-label="${esc(text(r.logs[0]))} 기록 고치기">${IC.dots}</button>`)+(isMeal(r.logs[0])?`<p class="pmeta"><span class="pmt">계획에 없었어요</span></p>`:'')+`</div></div>`;
   const p=r.p,pk=p.kcal!=null?num(p.kcal)+' kcal':'';
-  const rep=p.repeat_weekly?`<span class="tag" style="background:var(--moveS);color:var(--move)">${repLabel(p)}</span>`:'';
+  const rep='';
   if(!r.logs.length&&!fut){
     h+=`<div class="pl pla"><span class="plt"><b>계획</b>${esc(text(p))}${rep}${pk?`<span class="kc">${pk}</span>`:''}</span><span class="acts"><button type="button" class="btn xs" data-a="asPlan" data-id="${p.id}" aria-label="${esc(text(p))} 실행">실행</button><button type="button" class="btn xs o" data-a="pmenu" data-id="${p.id}" data-x="1" aria-label="${esc(text(p))} 미실행·수정">미실행·수정</button></span></div>`;
     if(d<T)h+=`<p class="pmeta"><span class="pmt">아직 실행 기록이 없어요</span></p>`;
