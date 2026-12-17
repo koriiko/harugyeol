@@ -48,7 +48,7 @@ h3{margin:0;font:600 17px/1.3 'Hahmlet',serif;letter-spacing:-.02em}
 .f.othr{position:absolute;left:0;top:0;width:calc(100% / .7);height:calc(44px * 2 / 3 / .7);transform:scale(.7);transform-origin:0 0;padding:0 8px;border-radius:calc(10px / .7);font-size:16px;letter-spacing:-.02em}
 .acts{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
 .pl.pla{flex-wrap:wrap;row-gap:6px;padding:5px 5px 5px 10px}
-.pla .plt{flex:1 1 auto;min-width:0;line-height:1.45}
+.pla .plt{flex:1 1 auto;min-width:0;line-height:1.45;padding:6px 0}
 .pla .plt b{margin-right:6px}
 .pla .plt .tag,.pla .plt .kc{margin-left:6px;vertical-align:1px}
 .pla .acts{margin-left:auto;flex:none;flex-wrap:nowrap}
@@ -84,6 +84,10 @@ h3{margin:0;font:600 17px/1.3 'Hahmlet',serif;letter-spacing:-.02em}
 .cat{font-size:12px;font-weight:600}
 .rpl{margin-top:3px;font-size:10.5px;font-weight:600;color:var(--move);line-height:1.3;word-break:keep-all;overflow-wrap:anywhere}
 .rpl svg{vertical-align:-1px;margin-right:2px}
+.tl .tm:empty+.rpl{margin-top:6px}
+.grp{display:flex;flex-direction:column;gap:10px}
+.grp+.grp{margin-top:4px}
+.grh{font-size:13px;font-weight:700;letter-spacing:.02em;margin-bottom:-2px}
 .tl>div:first-child{padding-top:10px}
 .tl .tm:empty{display:none}
 .tl .tm:empty+.cat{margin-top:4px}
@@ -199,7 +203,7 @@ nav.tab button[aria-current=page]{color:var(--ink);font-weight:600}
 <div id="toast" role="status" aria-live="polite"></div>
 <script>
 {
-const VER='2026-12-17.59';
+const VER='2026-12-17.60';
 const SB='https://zvmfuvwtuxeytnjqxzmi.supabase.co';
 const KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inp2bWZ1dnd0dXhleXRuanF4em1pIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTcyMDMyNDcsImV4cCI6MjExMjc3OTI0N30.hLEiijk3CeG4MKlaUC9o2bEUFUyI7m--AquZrVkc2MY';
 const ERR={TITLE:'내용을 적어 주세요',NOT_FOUND:'이미 지워졌거나 찾을 수 없어요',BAD_TABLE:'잘못된 요청이에요'};
@@ -745,7 +749,9 @@ function vHome(){
   h+=vEvents(d);
   h+=`<section class="col" style="gap:14px;margin-top:6px"><div class="sb"><h2>계획과 실행</h2><button type="button" class="pill" data-a="addMenu">${IC.plus}추가</button></div>`;
   if(!rows.length)h+=`<div class="card" style="align-items:flex-start"><p style="font-size:14px">${fut?'이날 세운 계획이 아직 없어요.':'아직 계획도 기록도 없어요.'}</p><div class="two" style="width:100%"><button type="button" class="btn sm o" data-a="newRec" data-c="meal" data-m="plan">식단 계획</button><button type="button" class="btn sm o" data-a="newRec" data-c="workout" data-m="plan">운동 계획</button></div>${fut?'':`<button type="button" class="lnk" data-a="addMenu">계획 없이 바로 기록하기</button>`}</div>`;
-  rows.forEach(r=>{h+=vRow(r,d,fut)});
+  // 식단·운동·할 일 묶음별로 (종류 이름은 묶음 제목에 한 번만)
+  [['meal','식단'],['workout','운동'],['todo','할 일']].forEach(([c,nm])=>{const rs=rows.filter(r=>(r.p||r.logs[0]).category===c);if(!rs.length)return;
+    h+=`<div class="grp" role="group" aria-label="${nm}"><p class="grh" style="color:${catColor({category:c})}">${nm}</p>${rs.map(r=>vRow(r,d,fut)).join('')}</div>`});
   h+=`</section>`;
   const td=fut?null:D().days.find(x=>x.date===d&&((x.feedback||'').trim()||(x.resolution||'').trim()));
   if(td)h+=`<section class="card" style="gap:10px;margin-top:8px"><div class="sb"><h3>${d===today()?'오늘의 돌아보기':md(d)+' 돌아보기'}</h3><button type="button" class="pill s" data-a="eve">고치기</button></div>${(td.feedback||'').trim()?`<p style="font-size:15px;line-height:1.6;white-space:pre-wrap">${esc(td.feedback.trim())}</p>`:''}${(td.resolution||'').trim()?`<p class="row" style="gap:8px;font-size:14px;align-items:flex-start"><span class="tag" style="flex:none;background:var(--bg);color:var(--ink)">내일 다짐</span><span>${esc(td.resolution.trim())}</span></p>`:''}</section>`;
@@ -766,7 +772,7 @@ function resCard(d,yd){
 }
 function vRow(r,d,fut){
   const x=r.p||r.logs[0],T=today();
-  let h=`<div class="tl"><div><p class="d tm">${esc(x.time||'')}</p><p class="cat" style="color:${catColor(x)}">${esc(catName(x))}</p>${r.p&&r.p.repeat_weekly?`<p class="rpl">${IC.repeatS}${repLabel(r.p)}</p>`:''}</div><div class="col">`;
+  let h=`<div class="tl"><div><p class="d tm">${esc(x.time||'')}</p>${isMeal(x)?`<p class="cat" style="color:${catColor(x)}">${esc(catName(x))}</p>`:''}${r.p&&r.p.repeat_weekly?`<p class="rpl">${IC.repeatS}${repLabel(r.p)}</p>`:''}</div><div class="col">`;
   if(!r.p)return h+doneBox(r.logs[0],`<button type="button" class="ib" data-a="logEdit" data-id="${r.logs[0].id}" aria-label="${esc(text(r.logs[0]))} 기록 고치기">${IC.dots}</button>`)+(isMeal(r.logs[0])?`<p class="pmeta"><span class="pmt">계획에 없었어요</span></p>`:'')+`</div></div>`;
   const p=r.p,pk=p.kcal!=null?num(p.kcal)+' kcal':'';
   const rep='';
