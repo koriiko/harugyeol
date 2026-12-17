@@ -112,8 +112,8 @@ textarea.f{height:96px;padding:12px 14px;resize:vertical;line-height:1.5}
 .rpb{min-height:36px;padding:0 12px;border-radius:18px;border:1px solid var(--line);background:#fff;font:inherit;font-size:13px;font-weight:600;color:var(--ink);display:inline-flex;align-items:center;gap:5px;white-space:nowrap;cursor:pointer}
 .rpb[aria-pressed=true]{background:var(--moveS);border-color:var(--move);color:var(--move)}
 .rpc[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:#fff;font-weight:600}
-.tdr{display:grid;grid-template-columns:minmax(0,1fr) 124px;gap:8px;align-items:center}
-.tdr.x{grid-template-columns:minmax(0,1fr) 124px 28px}
+.tdr{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;align-items:center}
+.tdr.x{grid-template-columns:minmax(0,1fr) 28px}
 .tdr .f[type=time]{padding:0 6px}
 .tdr .wx{width:28px;height:28px;border:0;border-radius:14px;background:#E7E4EE;color:var(--mut);display:flex;align-items:center;justify-content:center;padding:0}
 .wg{display:grid;grid-template-columns:minmax(0,1fr) 58px 74px;gap:4px 6px;background:var(--moveS);border-radius:14px;padding:8px 8px 10px 10px}
@@ -197,7 +197,7 @@ nav.tab button[aria-current=page]{color:var(--ink);font-weight:600}
 <div id="toast" role="status" aria-live="polite"></div>
 <script>
 {
-const VER='2026-12-17.57';
+const VER='2026-12-17.58';
 const SB='https://zvmfuvwtuxeytnjqxzmi.supabase.co';
 const KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inp2bWZ1dnd0dXhleXRuanF4em1pIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTcyMDMyNDcsImV4cCI6MjExMjc3OTI0N30.hLEiijk3CeG4MKlaUC9o2bEUFUyI7m--AquZrVkc2MY';
 const ERR={TITLE:'내용을 적어 주세요',NOT_FOUND:'이미 지워졌거나 찾을 수 없어요',BAD_TABLE:'잘못된 요청이에요'};
@@ -835,7 +835,7 @@ function repBody(f){const r=f.rep||'none';if(r==='none')return {repeat_weekly:fa
 function blank(cat,date,p,mode){
   const T=today(),src=mode==='plan'?planCov(date):logsOn(date).filter(isMeal);
   if(cat==='workout')return {time:p?p.time||'':date===T&&mode!=='plan'?nowHM():'',groups:p?[grp(p.sub||'기타','','','')]:[]};
-  if(cat==='todo')return {rows:[{title:'',time:p?p.time||'':date===T&&mode!=='plan'?nowHM():''}]};
+  if(cat==='todo')return {rows:[{title:'',time:p?p.time||'':''}]};
   return {sub:p?p.sub||'':cat==='meal'?(mode==='plan'?planMeal(date):nextMeal(src)):cat==='todo'?'':'유산소',time:p?p.time||'':date===T&&mode!=='plan'?nowHM():'',title:'',kcal:'',minutes:''};
 }
 function planMeal(date){const cov=planCov(date);let s=nextMeal(cov);if(s==='간식'){const miss=MAIN.find(m=>!cov.some(x=>x.sub===m));if(miss)s=miss}return s}
@@ -887,7 +887,7 @@ function fields(f){
   const meal=f.cat==='meal',c=f.cur;
   if(f.cat==='todo'){
     const rs=c.rows||[],x=rs.length>1?' x':'';
-    return `<div class="col" style="gap:8px"><div class="tdr${x}"><span class="sub" style="font-weight:500" id="tdl">할 일</span><span class="sub" style="font-weight:500" id="tdt">시간 (선택)</span></div>${rs.map((r,i)=>`<div class="tdr${x}"><input class="f" data-f="cur.rows.${i}.title" maxlength="120" aria-labelledby="tdl" value="${esc(r.title)}"><input class="f" type="time" data-f="cur.rows.${i}.time" aria-labelledby="tdt" value="${esc(r.time)}">${x?`<button type="button" class="wx" data-a="tDel" data-i="${i}" aria-label="${i+1}번째 할 일 빼기">${IC.x}</button>`:''}</div>`).join('')}<div class="sb" style="gap:8px"><button type="button" class="pill" data-a="tAdd">${IC.plus}할 일 추가</button>${f.mode==='plan'?repBtn(f):''}</div></div>${chipsFor(f)}`;
+    return `<div class="col" style="gap:8px"><span class="sub" style="font-weight:500" id="tdl">할 일</span>${rs.map((r,i)=>`<div class="tdr${x}"><input class="f" data-f="cur.rows.${i}.title" maxlength="120" aria-labelledby="tdl" value="${esc(r.title)}">${x?`<button type="button" class="wx" data-a="tDel" data-i="${i}" aria-label="${i+1}번째 할 일 빼기">${IC.x}</button>`:''}</div>`).join('')}<div class="sb" style="gap:8px"><button type="button" class="pill" data-a="tAdd">${IC.plus}할 일 추가</button>${f.mode==='plan'?repBtn(f):''}</div></div>${chipsFor(f)}`;
   }
   let h=chipsFor(f)+mealHere(f);
   if(meal)h+=`<label class="l">메뉴<input class="f" data-f="cur.title" maxlength="160" value="${esc(c.title)}"></label>
@@ -1196,7 +1196,7 @@ const A={
   fRepDay:b=>{const f=st.f,x=+b.v,d=f.repDays||[];f.repDays=d.includes(x)?d.filter(y=>y!==x):[...d,x];render()},
   // 할 일 추가: 적어 둔 줄은 바로 저장하고 새 줄을 열어요 (계획·실행을 새로 적을 때)
   tAdd:()=>busy(async()=>{const f=st.f,c=f.cur,plain=!f.editPlan&&!f.editLog&&!f.planId&&!f.x&&!(f.items&&f.items.length);
-    const dt=f.mode!=='plan'&&f.date===today()?nowHM():'',rows=expand(f,c);
+    const dt='',rows=expand(f,c);
     if(plain&&rows.length){
       for(const r of rows){if(f.mode==='plan')await call('haru_save_plan',{p:Object.assign(payload(f,r),repBody(f))});else await call('haru_save_log',{p:Object.assign(payload(f,r),{plan_id:'',extra:false})})}
       st.sel=f.date;await ensure(monday(f.date),add(monday(f.date),6));await reload();f.saved=(f.saved||0)+rows.length;c.rows=[{title:'',time:dt}];
