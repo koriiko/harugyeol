@@ -206,7 +206,7 @@ nav.tab button[aria-current=page]{color:var(--ink);font-weight:600}
 <div id="toast" role="status" aria-live="polite"></div>
 <script>
 {
-const VER='2026-12-18.62';
+const VER='2026-12-18.64';
 const SB='https://zvmfuvwtuxeytnjqxzmi.supabase.co';
 const KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inp2bWZ1dnd0dXhleXRuanF4em1pIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTcyMDMyNDcsImV4cCI6MjExMjc3OTI0N30.hLEiijk3CeG4MKlaUC9o2bEUFUyI7m--AquZrVkc2MY';
 const ERR={TITLE:'내용을 적어 주세요',NOT_FOUND:'이미 지워졌거나 찾을 수 없어요',BAD_TABLE:'잘못된 요청이에요'};
@@ -542,7 +542,7 @@ function signOutLocal(){st.auth='login';st.aerr='';st.token=null;sess.set('haru_
 const D=()=>st.data||{plans:[],skips:[],logs:[],events:[],days:[],periods:[]};
 // 반복 요일: 비어 있으면 예전처럼 계획 날짜와 같은 요일
 const repDays=p=>p.repeat_days&&p.repeat_days.length?p.repeat_days.map(Number):[dow(p.date)];
-function repKind(days){const k=[...days].sort().join(',');return days.length===1?'weekly':k==='1,2,3,4,5'?'weekdays':k==='0,6'?'weekend':'custom'}
+function repKind(days){const k=[...days].sort().join(',');return days.length===1?'weekly':days.length===7?'daily':k==='1,2,3,4,5'?'weekdays':k==='0,6'?'weekend':'custom'}
 function repLabel(p,long){if(!p.repeat_weekly)return '';const d=repDays(p),k=repKind(d);
   if(k==='weekly')return long?`매주 ${DOW[d[0]]}요일`:'매주';if(k==='weekdays')return '평일';if(k==='weekend')return '주말';if(d.length===7)return '매일';
   return [1,2,3,4,5,6,0].filter(x=>d.includes(x)).map(x=>DOW[x]).join('·')}
@@ -843,13 +843,13 @@ function expand(f,c){
   if(f.cat!=='workout')return [c];
   return (c.groups||[]).map(g=>({time:c.time||'',sub:g.other?((g.sub||'').trim()||'기타'):g.sub,title:g.title||'',minutes:g.minutes||'',kcal:g.kcal||'',fromPlan:false}));
 }
-function repText(f){const r=f.rep||'none';if(r==='none')return '반복 안 함';if(r==='weekly')return `매주 ${DOW[dow(f.date)]} 반복`;if(r==='weekdays')return '평일 반복';if(r==='weekend')return '주말 반복';
-  const d=f.repDays||[];return d.length?[1,2,3,4,5,6,0].filter(x=>d.includes(x)).map(x=>DOW[x]).join('·')+' 반복':'요일 선택'}
+function repText(f){const r=f.rep||'none';if(r==='none')return '반복 안 함';if(r==='weekly')return `매주 ${DOW[dow(f.date)]} 반복`;if(r==='daily')return '매일 반복';if(r==='weekdays')return '평일 반복';if(r==='weekend')return '주말 반복';
+  const d=f.repDays||[];return d.length===1?`매주 ${DOW[d[0]]} 반복`:d.length?[1,2,3,4,5,6,0].filter(x=>d.includes(x)).map(x=>DOW[x]).join('·')+' 반복':'요일 선택'}
 const repBtn=f=>`<button type="button" class="rpb" data-a="repOpen" aria-pressed="${(f.rep||'none')!=='none'}" aria-label="반복: ${repText(f)} (바꾸기)">${IC.repeat}${repText(f)}</button>`;
-function setRep(f,p){if(!p||!p.repeat_weekly){f.rep='none';f.repDays=[];return}const d=repDays(p);f.rep=repKind(d);f.repDays=[...d]}
+function setRep(f,p){if(!p||!p.repeat_weekly){f.rep='none';f.repDays=[];return}const d=repDays(p),k=repKind(d);f.rep=k==='weekly'?'custom':k;f.repDays=[...d]}
 // 저장할 반복 정보
 function repBody(f){const r=f.rep||'none';if(r==='none')return {repeat_weekly:false,repeat_days:null};
-  const d=r==='weekly'?[dow(f.date)]:r==='weekdays'?[1,2,3,4,5]:r==='weekend'?[0,6]:[...(f.repDays||[])].sort();
+  const d=r==='weekly'?[dow(f.date)]:r==='daily'?[0,1,2,3,4,5,6]:r==='weekdays'?[1,2,3,4,5]:r==='weekend'?[0,6]:[...(f.repDays||[])].sort();
   return d.length?{repeat_weekly:true,repeat_days:d}:{repeat_weekly:false,repeat_days:null}}
 function blank(cat,date,p,mode){
   const T=today(),src=mode==='plan'?planCov(date):logsOn(date).filter(isMeal);
@@ -1089,8 +1089,8 @@ ${fut?`<p class="note">실행은 그날이 되면 기록할 수 있어요.</p>`:
     if(s.confirm)b+=`<p style="font-size:14px">${s.confirm==='all'?'반복 계획 전체를 지울까요? 지난 실행 기록은 남아요.':'이 계획을 지울까요?'}</p><div class="two"><button type="button" class="btn o" data-a="shClose">취소</button><button type="button" class="btn red o" data-a="planDel">지우기</button></div>`;
     else if(s.x){const it=[...(s.d<=today()?[`<button type="button" class="btn" data-a="pmMiss" style="grid-column:1/-1">${IC.xC('#fff')}못했어요</button>`]:[]),`<button type="button" class="btn o" data-a="pmDiffer">다르게 ${isMeal(p)?'먹었어요':'했어요'}</button>`,`<button type="button" class="btn o" data-a="planEdit">계획 고치기</button>`,`<button type="button" class="btn o" data-a="moveAsk">다른 날로 옮기기</button>`,p.repeat_weekly?`<button type="button" class="btn o" data-a="planSkip">이날만 빼기</button>`:`<button type="button" class="btn o red" data-a="delAsk" data-v="one">계획 지우기</button>`];if(p.repeat_weekly)it.push(`<button type="button" class="btn o red" data-a="delAsk" data-v="all" style="grid-column:1/-1">반복 전체 지우기</button>`);b+=`<p class="note" style="margin-top:-4px">다르게 했거나, 하지 못했다면 골라 주세요.</p><div class="two">${it.join('')}</div>`}
     else{const done=logsOn(s.d).some(l=>l.plan_id===p.id),miss=!done&&isMissed(p.id,s.d);const it=[...(miss?[`<button type="button" class="btn" data-a="pmUnmiss" style="grid-column:1/-1">못했어요 취소</button>`]:[]),...(done?[`<button type="button" class="btn" data-a="pmAddMore" style="grid-column:1/-1">${IC.plus}더 한 것 추가</button>`]:[]),`<button type="button" class="btn o" data-a="planEdit">${done?'계획 고치기':'고치기'}</button>`,`<button type="button" class="btn o" data-a="moveAsk">다른 날로 옮기기</button>`];if(p.repeat_weekly)it.push(`<button type="button" class="btn o" data-a="planSkip">이날만 빼기</button>`,`<button type="button" class="btn o red" data-a="delAsk" data-v="all">반복 전체 지우기</button>`);else it.push(`<button type="button" class="btn o red" data-a="delAsk" data-v="one" style="grid-column:1/-1">지우기</button>`);b+=`<div class="two">${it.join('')}</div>`}}
-  if(s.k==='rep'){const f=st.f,rk=f.rep||'none',RO=[['none','반복 안 함'],['weekly',`매주 ${DOW[dow(f.date)]}요일`],['weekdays','평일 (월~금)'],['weekend','주말 (토·일)'],['custom','요일 선택']];
-    b=`<h3>반복</h3><p class="sub" style="margin-top:-6px">지금 적는 계획에만 적용돼요</p><div class="two">${RO.map(([v,t],i)=>`<button type="button" class="rpc big" data-a="fRep" data-v="${v}" aria-pressed="${rk===v}"${i===0?' style="grid-column:1/-1"':''}>${t}</button>`).join('')}</div>`+
+  if(s.k==='rep'){const f=st.f,rk=f.rep||'none',RO=[['weekdays','평일 (월~금)'],['weekend','주말 (토·일)'],['daily','매일'],['custom','요일 선택']];
+    b=`<h3>반복</h3><p class="sub" style="margin-top:-6px;word-break:keep-all">지금 적는 계획에만 적용돼요. 고른 것을 다시 누르면 반복이 꺼져요.</p><div class="two">${RO.map(([v,t],i)=>`<button type="button" class="rpc big" data-a="fRep" data-v="${v}" aria-pressed="${rk===v}">${t}</button>`).join('')}</div>`+
       (rk==='custom'?`<div class="rpd" role="group" aria-label="반복할 요일" style="margin-top:0">${[1,2,3,4,5,6,0].map(x=>`<button type="button" class="rpc" data-a="fRepDay" data-v="${x}" aria-pressed="${(f.repDays||[]).includes(x)}">${DOW[x]}</button>`).join('')}</div>`:'')}
   if(s.k==='move'){b=`<h3>다른 날로 옮기기</h3><div class="inl"><input class="f" type="date" data-s="to" value="${s.to}" aria-label="옮길 날짜"><button type="button" class="btn" data-a="planMove">옮기기</button></div>`}
   if(s.k==='acct'){b=`<h3>${esc(st.nick)}</h3><p class="sub">닉네임으로 로그인한 계정이에요.</p>${ntfHTML()}<button type="button" class="btn o" data-a="logout">로그아웃</button>${s.del?`<p class="note" style="font-size:13px">계정을 지우려면 비밀번호를 넣어 주세요. 계정과 모든 기록이 사라지고 되돌릴 수 없어요.</p><div class="inl"><input class="f" type="password" data-s="pw" autocomplete="current-password" aria-label="비밀번호"><button type="button" class="btn o red" data-a="acctDel">모두 지우기</button></div>`:`<button type="button" class="lnk" data-a="acctDelAsk" style="align-self:center">계정 지우기</button>`}`}
@@ -1213,7 +1213,7 @@ const A={
   fDate:async b=>{st.f.date=b.d;await ensure(b.d,b.d);autoSub();render()},
   fWk:async b=>{st.f.date=add(st.f.date,+b.n);await ensure(monday(st.f.date),add(monday(st.f.date),6));autoSub();render()},
   repOpen:()=>{st.sheet={k:'rep'};render()},
-  fRep:b=>{const f=st.f;f.rep=b.v;if(b.v==='custom'&&!(f.repDays||[]).length)f.repDays=[dow(f.date)];render()},
+  fRep:b=>{const f=st.f;if(f.rep===b.v||(b.v==='custom'&&f.rep==='weekly')){f.rep='none';f.repDays=[];render();return}f.rep=b.v;if(b.v==='custom'&&!(f.repDays||[]).length)f.repDays=[dow(f.date)];render()},
   fRepDay:b=>{const f=st.f,x=+b.v,d=f.repDays||[];f.repDays=d.includes(x)?d.filter(y=>y!==x):[...d,x];render()},
   // 할 일 추가: 적어 둔 줄은 바로 저장하고 새 줄을 열어요 (계획·실행을 새로 적을 때)
   tAdd:()=>busy(async()=>{const f=st.f,c=f.cur,plain=!f.editPlan&&!f.editLog&&!f.planId&&!f.x&&!(f.items&&f.items.length);
