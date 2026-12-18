@@ -206,7 +206,7 @@ nav.tab button[aria-current=page]{color:var(--ink);font-weight:600}
 <div id="toast" role="status" aria-live="polite"></div>
 <script>
 {
-const VER='2026-12-18.61';
+const VER='2026-12-18.62';
 const SB='https://zvmfuvwtuxeytnjqxzmi.supabase.co';
 const KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inp2bWZ1dnd0dXhleXRuanF4em1pIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTcyMDMyNDcsImV4cCI6MjExMjc3OTI0N30.hLEiijk3CeG4MKlaUC9o2bEUFUyI7m--AquZrVkc2MY';
 const ERR={TITLE:'내용을 적어 주세요',NOT_FOUND:'이미 지워졌거나 찾을 수 없어요',BAD_TABLE:'잘못된 요청이에요'};
@@ -239,7 +239,8 @@ const num=n=>Number(n||0).toLocaleString('ko-KR');
 const sum=a=>a.reduce((x,y)=>x+(+y||0),0);
 const kc=k=>k||k===0&&k!==''?(k===null||k===''?'':num(k)+' kcal'):'';
 const digits=v=>String(v==null?'':v).replace(/[^0-9]/g,'');
-const byTime=(a,b)=>(a.time||'99:99')<(b.time||'99:99')?-1:(a.time||'99:99')>(b.time||'99:99')?1:0;
+// 시간순, 시간이 같거나 없으면 입력한 순서대로
+const byTime=(a,b)=>{const x=a.time||'99:99',y=b.time||'99:99';if(x!==y)return x<y?-1:1;const c=a.created_at||'',e=b.created_at||'';return c<e?-1:c>e?1:0};
 const sv=(w,p,sw)=>`<svg width="${w}" height="${w}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw||2}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
 const IC={
  back:sv(22,'<path d="M15 18l-6-6 6-6"/>',2.2),
@@ -552,8 +553,8 @@ function occ(d){
 const logsOn=d=>D().logs.filter(l=>l.date===d).sort(byTime);
 function rowsOn(d){
   const ps=occ(d),ls=logsOn(d),used=new Set();
-  const rows=ps.map(p=>{const lg=ls.filter(l=>l.plan_id===p.id);lg.forEach(l=>used.add(l.id));return {p,logs:lg,time:p.time}});
-  ls.filter(l=>!used.has(l.id)).forEach(l=>rows.push({p:null,logs:[l],time:l.time}));
+  const rows=ps.map(p=>{const lg=ls.filter(l=>l.plan_id===p.id);lg.forEach(l=>used.add(l.id));return {p,logs:lg,time:p.time,created_at:p.created_at}});
+  ls.filter(l=>!used.has(l.id)).forEach(l=>rows.push({p:null,logs:[l],time:l.time,created_at:l.created_at}));
   return rows.sort(byTime);
 }
 const eventsOn=d=>D().events.filter(e=>e.start_date<=d&&e.end_date>=d);
