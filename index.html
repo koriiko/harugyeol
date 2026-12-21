@@ -259,7 +259,7 @@ nav.tab button[aria-current=page]{color:var(--ink);font-weight:600}
 <div id="toast" role="status" aria-live="polite"></div>
 <script>
 {
-const VER='2026-12-21.67';
+const VER='2026-12-21.68';
 const SB='https://zvmfuvwtuxeytnjqxzmi.supabase.co';
 const KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inp2bWZ1dnd0dXhleXRuanF4em1pIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTcyMDMyNDcsImV4cCI6MjExMjc3OTI0N30.hLEiijk3CeG4MKlaUC9o2bEUFUyI7m--AquZrVkc2MY';
 const ERR={ROWS:'저장할 항목이 없어요',TITLE:'내용을 적어 주세요',NOT_FOUND:'이미 지워졌거나 찾을 수 없어요',BAD_TABLE:'잘못된 요청이에요'};
@@ -641,7 +641,7 @@ const D=()=>st.data||{plans:[],skips:[],logs:[],events:[],days:[],periods:[]};
 /* ---------- 영상 루틴: 프로그램 데이터 (새 프로그램은 여기에만 더하면 돼요) ---------- */
 // videos: 번호 → [제목, 재생시간(분:초), YouTube ID] / days: [부위, [영상 번호 순서]]
 const ROUTINES={
-  koriiko4w:{name:'KoRiiKo 4주 웨이트 루틴',sub:'웨이트',warm:300,cool:300,perWeek:3,
+  koriiko4w:{name:'4주 웨이트 루틴',sub:'웨이트',warm:300,cool:300,perWeek:3,
     videos:{1:['허벅지 안쪽 운동','03:30','3IZOf7KVJDw'],2:['아갈머리 전신 유산소 · 점프 없이','19:12','4AU4kY4CAio'],5:['누워서 하는 내전근 강화 운동','09:55','8UNMmdc0Lzw'],
       6:['전설의 힙 운동','15:06','Kymv9On2-VA'],7:['논스톱 팔·직각 어깨 운동','10:21','hgqSlNH_NYo'],8:['누워서 하는 5분 복부 운동','05:54','7TLk7pscICk'],
       9:['소미핏 레전드 복근 운동','12:22','p623pewgTc0'],10:['상체 근력 집중 덤벨 홈트','26:20','WcA0N7eb0cQ'],11:['하체 근력 집중 덤벨 홈트','26:34','V6BRHk0Cajs'],
