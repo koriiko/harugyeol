@@ -160,6 +160,10 @@ textarea.f{height:96px;padding:12px 14px;resize:vertical;line-height:1.5}
 .flnk{border:0;background:none;padding:8px 6px;color:var(--move);font:inherit;font-size:12px;font-weight:600;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
 .ntf{display:flex;flex-direction:column;gap:10px;background:#fff;border-radius:16px;padding:14px}
 .ntf .sw{font-weight:600}
+.xk{display:flex;flex-direction:column;gap:2px;background:var(--bg);border-radius:12px;padding:10px 12px}
+.xpre{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px;color:var(--mut)}
+.xnew{display:flex;flex-direction:column;gap:8px;border:1.5px solid var(--move);border-radius:14px;padding:12px}
+.xkey{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px;line-height:1.5;word-break:break-all;background:var(--bg);border-radius:10px;padding:10px 12px;user-select:all;-webkit-user-select:all}
 .ntf hr{border:0;border-top:1px solid var(--line);margin:4px 0}
 .resn{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:-6px}
 .resn .tw{display:flex;align-items:center;gap:6px;font-size:14px;color:var(--mut);flex-wrap:wrap}
@@ -255,7 +259,7 @@ nav.tab button[aria-current=page]{color:var(--ink);font-weight:600}
 <div id="toast" role="status" aria-live="polite"></div>
 <script>
 {
-const VER='2026-12-21.65';
+const VER='2026-12-21.66';
 const SB='https://zvmfuvwtuxeytnjqxzmi.supabase.co';
 const KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inp2bWZ1dnd0dXhleXRuanF4em1pIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTcyMDMyNDcsImV4cCI6MjExMjc3OTI0N30.hLEiijk3CeG4MKlaUC9o2bEUFUyI7m--AquZrVkc2MY';
 const ERR={TITLE:'내용을 적어 주세요',NOT_FOUND:'이미 지워졌거나 찾을 수 없어요',BAD_TABLE:'잘못된 요청이에요'};
@@ -578,6 +582,47 @@ function ntfHTML(){
   if(tb.length)h+=tb.length>1?`<div class="two">${tb.join('')}</div>`:tb[0];
   return h+`</section>`;
 }
+/* ---------- 외부 조회 연결 (ChatGPT 등에서 읽기 전용 조회) ---------- */
+const EXT_API=SB+'/functions/v1/haru-api';
+const XACT={status:'연결 확인',meals:'식단',workouts:'운동',records:'날짜별 기록',plans:'계획',routine:'영상 루틴','daily-summary':'일별 칼로리'};
+const xKst=ts=>{const t=Date.parse(ts);return isNaN(t)?'':new Date(t+9*3600e3).toISOString()};
+const xWhen=ts=>{const s=xKst(ts);return s?`${+s.slice(5,7)}/${+s.slice(8,10)} ${s.slice(11,16)}`:''};
+const xDay=ts=>{const s=xKst(ts);return s?`${s.slice(0,4)}/${+s.slice(5,7)}/${+s.slice(8,10)}`:''};
+async function extLoad(){
+  st.ext=Object.assign({},st.ext||{},{loading:true,err:''});extPaint();
+  let r=null;try{r=await call('haru_ext_status')}catch(e){st.ext={loading:false,err:e.message||'연결 상태를 불러오지 못했어요'};extPaint();return}
+  st.ext={loading:false,err:'',enabled:!!(r&&r.enabled),key:(r&&r.key)||null};extPaint();
+}
+function extPaint(){if(st.sheet&&st.sheet.k==='acct')render()}
+function extHTML(){
+  const x=st.ext||{loading:true},s=st.sheet||{},k=x.key,dis=x.loading?'disabled':'';
+  let h=`<section class="ntf" aria-label="외부 조회 연결"><p style="font-weight:600">외부 조회 연결</p>`;
+  h+=`<div class="nrow"><span class="nt">ChatGPT 등에서 내 기록 조회</span><button type="button" class="sw" role="switch" aria-checked="${!!x.enabled}" data-a="extToggle" aria-label="외부 조회 연결" ${dis}><i></i></button></div>`;
+  h+=`<p class="note" style="margin-top:-6px">식단·운동 기록과 계획, 영상 루틴을 읽기만 할 수 있어요. 생리 기록, 일정, 할 일, 하루 마무리는 보이지 않아요.</p>`;
+  if(x.err)h+=`<p class="err" role="alert">${esc(x.err)}</p>`;
+  if(s.newKey){const nk=s.newKey;
+    h+=`<div class="xnew" id="xnew" role="status"><p style="font-weight:600">새 인증키</p><p class="xkey">${nk.show?esc(nk.token):esc(nk.token.slice(0,8))+'••••••••••••'}</p>`+
+      `<div class="two"><button type="button" class="btn" data-a="extCopy">복사하기</button><button type="button" class="btn o" data-a="extShow">${nk.show?'가리기':'보기'}</button></div>`+
+      `<p class="note" style="color:var(--roseT)">이 화면을 닫으면 다시 볼 수 없어요. ChatGPT 연결 서버의 비밀 설정(환경 변수)에만 넣고, 채팅·메모·GitHub에는 붙여 넣지 마세요.</p>`+
+      `<p class="note">${nk.test==='ok'?'연결 확인: 이 인증키로 조회할 수 있어요.':nk.test==='wait'?'연결 확인 중…':nk.test?'연결 확인 실패: '+esc(nk.test):''}</p></div>`}
+  if(k)h+=`<div class="xk"><div class="sb"><span style="font-weight:600">연동 인증키</span><code class="xpre">${esc(k.prefix)}…</code></div><p class="note">발급 ${xDay(k.created_at)} · 만료 ${xDay(k.expires_at)}${k.expired?' <b style="color:var(--roseT)">(만료됨)</b>':''}</p><p class="note">최근 조회 ${k.last_used_at?xWhen(k.last_used_at)+(k.last_action?` (${esc(XACT[k.last_action]||k.last_action)})`:''):'아직 없어요'} · 모두 ${num(k.use_count||0)}회</p></div>`;
+  else if(!x.loading&&!s.newKey)h+=`<p class="note">아직 발급한 인증키가 없어요.</p>`;
+  if(s.ext==='issue'){const dd=s.xdays||90;
+    h+=`<div class="col" style="gap:8px"><span class="sub" style="font-weight:500">유효기간</span><div class="three" role="group" aria-label="유효기간">${[[30,'30일'],[90,'90일'],[365,'1년']].map(([v,t])=>`<button type="button" class="rpc big" data-a="extDays" data-v="${v}" aria-pressed="${dd===v}">${t}</button>`).join('')}</div>`+
+      `${k?'<p class="note">새로 발급하면 지금 인증키는 바로 폐기돼요.</p>':''}<p class="note">본인 확인을 위해 비밀번호를 한 번 더 넣어 주세요.</p>`+
+      `<div class="inl"><input class="f" type="password" data-s="xpw" autocomplete="current-password" aria-label="비밀번호"><button type="button" class="btn" data-a="extIssue">발급</button></div><button type="button" class="lnk" data-a="extCancel">취소</button></div>`}
+  else if(s.ext==='revoke')h+=`<p style="font-size:14px">인증키를 폐기할까요? 폐기하면 그 인증키로는 바로 조회할 수 없어요.</p><div class="two"><button type="button" class="btn o" data-a="extCancel">취소</button><button type="button" class="btn o red" data-a="extRevoke">폐기</button></div>`;
+  else h+=k?`<div class="two"><button type="button" class="btn o" data-a="extIssueAsk" ${dis}>새로 발급</button><button type="button" class="btn o red" data-a="extRevokeAsk" ${dis}>폐기</button></div>`:`<button type="button" class="btn" data-a="extIssueAsk" ${dis}>인증키 발급</button>`;
+  h+=`<div class="sb" style="gap:8px;align-items:flex-start"><p class="note" style="word-break:break-all">API 주소 ${esc(EXT_API)}</p><button type="button" class="flnk" data-a="extUrlCopy" style="flex:none;padding-top:0">복사</button></div>`;
+  return h+`</section>`;
+}
+// 발급 직후 이 인증키로 실제 조회가 되는지 한 번 확인해요
+async function extTest(){
+  const nk=st.sheet&&st.sheet.newKey;if(!nk)return;let res='연결하지 못했어요';
+  try{const r=await fetch(EXT_API+'/status',{headers:{Authorization:'Bearer '+nk.token},cache:'no-store'});let j=null;try{j=await r.json()}catch(e){}res=r.ok&&j&&j.ok?'ok':(j&&j.error&&j.error.message)||('오류 '+r.status)}catch(e){}
+  if(st.sheet&&st.sheet.newKey===nk){nk.test=res;if(res==='ok')await extLoad();else extPaint()}
+}
+const xFocus=()=>{const el=document.getElementById('xnew');if(el)el.scrollIntoView({block:'center'})};
 // 이 기기의 알림 구독을 만들거나 가져와요 (권한을 거절하면 null)
 async function ensureSub(){
   const n=st.ntf;const perm=await Notification.requestPermission();n.perm=perm;if(perm!=='granted')return null;
@@ -863,7 +908,7 @@ function vHome(){
   const td=fut?null:D().days.find(x=>x.date===d&&((x.feedback||'').trim()||(x.resolution||'').trim()));
   if(td)h+=`<section class="card" style="gap:10px;margin-top:8px"><div class="sb"><h3>${d===today()?'오늘의 돌아보기':md(d)+' 돌아보기'}</h3><button type="button" class="pill s" data-a="eve">고치기</button></div>${(td.feedback||'').trim()?`<p style="font-size:15px;line-height:1.6;white-space:pre-wrap">${esc(td.feedback.trim())}</p>`:''}${(td.resolution||'').trim()?`<p class="row" style="gap:8px;font-size:14px;align-items:flex-start"><span class="tag" style="flex:none;background:var(--bg);color:var(--ink)">내일 다짐</span><span>${esc(td.resolution.trim())}</span></p>`:''}</section>`;
   else if(!fut)h+=`<button type="button" class="btn big" data-a="eve" style="margin-top:8px">하루 마무리하기</button>`;
-  return h+`<p class="row note" style="justify-content:center;gap:4px;margin:20px 0 4px">${esc(st.nick||'')}님으로 로그인 중<button type="button" class="flnk" data-a="acct">알림 설정</button><button type="button" class="flnk" data-a="logout">로그아웃</button></p>${CREDIT}</div>`+tabs();
+  return h+`<p class="row note" style="justify-content:center;gap:4px;margin:20px 0 4px">${esc(st.nick||'')}님으로 로그인 중<button type="button" class="flnk" data-a="acct">설정</button><button type="button" class="flnk" data-a="logout">로그아웃</button></p>${CREDIT}</div>`+tabs();
 }
 function doneBox(l,tail,mk){
   if(tail)return `<div class="dnw" style="background:${catBg(l)}">${doneBox(l,'',mk)}${tail}</div>`;
@@ -1248,7 +1293,7 @@ ${fut?`<p class="note">실행은 그날이 되면 기록할 수 있어요.</p>`:
     b=`<h3>반복</h3><p class="sub" style="margin-top:-6px;word-break:keep-all">지금 적는 계획에만 적용돼요. 고른 것을 다시 누르면 반복이 꺼져요.</p><div class="two">${RO.map(([v,t],i)=>`<button type="button" class="rpc big" data-a="fRep" data-v="${v}" aria-pressed="${rk===v}">${t}</button>`).join('')}</div>`+
       (rk==='custom'?`<div class="rpd" role="group" aria-label="반복할 요일" style="margin-top:0">${[1,2,3,4,5,6,0].map(x=>`<button type="button" class="rpc" data-a="fRepDay" data-v="${x}" aria-pressed="${(f.repDays||[]).includes(x)}">${DOW[x]}</button>`).join('')}</div>`:'')}
   if(s.k==='move'){b=`<h3>다른 날로 옮기기</h3><div class="inl"><input class="f" type="date" data-s="to" value="${s.to}" aria-label="옮길 날짜"><button type="button" class="btn" data-a="planMove">옮기기</button></div>`}
-  if(s.k==='acct'){b=`<h3>${esc(st.nick)}</h3><p class="sub">닉네임으로 로그인한 계정이에요.</p>${ntfHTML()}<button type="button" class="btn o" data-a="logout">로그아웃</button>${s.del?`<p class="note" style="font-size:13px">계정을 지우려면 비밀번호를 넣어 주세요. 계정과 모든 기록이 사라지고 되돌릴 수 없어요.</p><div class="inl"><input class="f" type="password" data-s="pw" autocomplete="current-password" aria-label="비밀번호"><button type="button" class="btn o red" data-a="acctDel">모두 지우기</button></div>`:`<button type="button" class="lnk" data-a="acctDelAsk" style="align-self:center">계정 지우기</button>`}`}
+  if(s.k==='acct'){b=`<h3>${esc(st.nick)}</h3><p class="sub">닉네임으로 로그인한 계정이에요.</p>${ntfHTML()}${extHTML()}<button type="button" class="btn o" data-a="logout">로그아웃</button>${s.del?`<p class="note" style="font-size:13px">계정을 지우려면 비밀번호를 넣어 주세요. 계정과 모든 기록이 사라지고 되돌릴 수 없어요.</p><div class="inl"><input class="f" type="password" data-s="pw" autocomplete="current-password" aria-label="비밀번호"><button type="button" class="btn o red" data-a="acctDel">모두 지우기</button></div>`:`<button type="button" class="lnk" data-a="acctDelAsk" style="align-self:center">계정 지우기</button>`}`}
   return `<div class="bg" data-a="shBg"><div class="sh" role="dialog" aria-modal="true">${b}<button type="button" class="btn ds" data-a="shClose">닫기</button></div></div>`;
 }
 
@@ -1290,7 +1335,7 @@ const A={
   pick:async b=>{st.sel=b.d;await ensure(monday(b.d),add(monday(b.d),6));if(b.home){st.f=null;home();return}render()},
   wk:async b=>{const n=+b.n,w=dow(st.sel);st.sel=n>0&&w===0?add(st.sel,1):n<0&&w===1?add(st.sel,-1):add(st.sel,n);await ensure(monday(st.sel),add(monday(st.sel),6));render()},
   addMenu:b=>{st.sheet={k:'add',d:b.d||st.sel};render()},
-  acct:()=>{st.sheet={k:'acct'};render();ntfLoad()},
+  acct:()=>{st.sheet={k:'acct'};render();ntfLoad();extLoad()},
   ntfToggle:b=>busy(async()=>{
     const k=b.k==='res'?'res':'daily';
     if(!st.ntf)await ntfLoad();
@@ -1318,6 +1363,21 @@ const A={
     toast(bad.length?`일부 기기에 보내지 못했어요 (${bad.map(x=>x.status).join(', ')})`:'시험 알림을 보냈어요. 곧 도착해요');
   }),
   acctDelAsk:()=>{st.sheet.del=true;render()},
+  extToggle:()=>busy(async()=>{const x=st.ext||{};let r;try{r=await call('haru_ext_set',{p_on:!x.enabled})}catch(e){toast(e.message||'바꾸지 못했어요');return}
+    st.ext=Object.assign({},x,{enabled:!!(r&&r.enabled)});extPaint();toast(st.ext.enabled?(x.key?'외부 조회 연결을 켰어요':'연결을 켰어요. 인증키를 발급하면 조회할 수 있어요'):'외부 조회 연결을 껐어요')}),
+  extIssueAsk:()=>{st.sheet.ext='issue';st.sheet.xdays=st.sheet.xdays||90;st.sheet.xpw='';render();const i=sheetEl.querySelector('[data-s=xpw]');if(i)i.scrollIntoView({block:'center'})},
+  extDays:b=>{st.sheet.xdays=+b.v;sheetEl.querySelectorAll('[data-a=extDays]').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.v===String(b.v))))},
+  extCancel:()=>{st.sheet.ext=null;st.sheet.xpw='';render()},
+  extIssue:()=>busy(async()=>{
+    const pw=(sheetEl.querySelector('[data-s=xpw]')||{}).value||'';if(!pw){toast('비밀번호를 넣어 주세요');return}
+    let r;try{r=await call('haru_ext_issue',{p_password:pw,p_days:st.sheet.xdays||90})}catch(e){toast(e.message||'발급하지 못했어요');return}
+    if(!r||r.error||!r.token){toast(r&&r.error==='BAD_PASSWORD'?'비밀번호가 맞지 않아요':'발급하지 못했어요');return}
+    st.sheet.ext=null;st.sheet.xpw='';st.sheet.newKey={token:r.token,show:false,test:'wait'};await extLoad();xFocus();toast('인증키를 발급했어요');extTest()}),
+  extCopy:async()=>{const nk=st.sheet&&st.sheet.newKey;if(!nk)return;try{await navigator.clipboard.writeText(nk.token);toast('인증키를 복사했어요')}catch(e){nk.show=true;render();xFocus();toast('복사하지 못했어요. 보이는 인증키를 길게 눌러 복사해 주세요')}},
+  extShow:()=>{const nk=st.sheet&&st.sheet.newKey;if(!nk)return;nk.show=!nk.show;render();xFocus()},
+  extUrlCopy:async()=>{try{await navigator.clipboard.writeText(EXT_API);toast('API 주소를 복사했어요')}catch(e){toast('복사하지 못했어요')}},
+  extRevokeAsk:()=>{st.sheet.ext='revoke';render()},
+  extRevoke:()=>busy(async()=>{try{await call('haru_ext_revoke')}catch(e){toast(e.message||'폐기하지 못했어요');return}st.sheet.ext=null;st.sheet.newKey=null;await extLoad();toast('인증키를 폐기했어요')}),
   acctDel:()=>busy(async()=>{const pw=(sheetEl.querySelector('[data-s=pw]')||{}).value||'';const r=await call('haru_delete_account',{p_password:pw});if(r&&r.error){toast('비밀번호가 맞지 않아요');return}store.set('haru_n',null);store.set('haru_rt',null);store.set('haru_rn',null);signOutLocal();render();toast('계정과 기록을 모두 지웠어요')}),
   logout:async()=>{try{const sub=await mySub();if(sub){await call('haru_push_off',{p_endpoint:sub.endpoint});await sub.unsubscribe()}}catch(e){}forgetSaved(st.token);try{await call('haru_logout')}catch(e){}try{navigator.credentials&&navigator.credentials.preventSilentAccess&&navigator.credentials.preventSilentAccess().catch(()=>{})}catch(e){}signOutLocal();credTried=true;render();toast('로그아웃했어요')},
   shClose:()=>{st.sheet=null;render()},
@@ -1508,7 +1568,7 @@ if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(
 let sx=null,sy=0;const iosApp=window.navigator.standalone===true;
 document.addEventListener('touchstart',e=>{const t=e.touches[0];sx=(iosApp&&t.clientX<28&&st.view!=='home'&&st.view!=='login')?t.clientX:null;sy=t.clientY},{passive:true});
 document.addEventListener('touchend',e=>{if(sx===null)return;const t=e.changedTouches[0];if(t.clientX-sx>70&&Math.abs(t.clientY-sy)<60){if(st.sheet){st.sheet=null;render()}else home()}sx=null},{passive:true});
-async function checkUpdate(){try{const r=await fetch(location.pathname+'?v='+Date.now(),{cache:'reload'});const t=await r.text();const m=t.match(/const VER='([^']+)'/);if(m&&m[1]!==VER&&!st.f)location.reload()}catch(e){}}
+async function checkUpdate(){try{const r=await fetch(location.pathname+'?v='+Date.now(),{cache:'reload'});const t=await r.text();const m=t.match(/const VER='([^']+)'/);if(m&&m[1]!==VER&&!st.f&&!(st.sheet&&st.sheet.newKey))location.reload()}catch(e){}}
 checkUpdate();
 let lastDay=today();
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')checkUpdate();if(document.visibilityState==='visible'&&today()!==lastDay){if(st.sel===lastDay)st.sel=today();lastDay=today();if(st.token)ensure(monday(st.sel),add(monday(st.sel),6)).then(()=>{if(st.view==='home')render()}).catch(()=>{})}});
