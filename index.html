@@ -262,6 +262,10 @@ nav.tab button[aria-current=page]{color:var(--ink);font-weight:600}
 .lg{min-height:100vh;min-height:100dvh;background:var(--ink);color:var(--on);display:flex;flex-direction:column}
 .lg form{background:var(--bg);color:var(--ink);border-radius:32px 32px 0 0;padding:28px 24px calc(34px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:14px}
 .err{font-size:13px;font-weight:600;color:var(--roseT)}
+.gapDates{display:flex;gap:6px;flex-wrap:wrap}
+.gapDates button{min-height:44px;border:0;background:var(--soft);border-radius:12px;font-size:13px;padding:0 12px}
+.gapDates b,.pla .plt b.gapLabel{color:var(--roseT)}
+.gapDates b{margin-left:6px}
 .cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));row-gap:2px;text-align:center}
 .cal span.n{width:28px;height:26px;margin:0 auto;display:flex;align-items:center;justify-content:center;border-radius:13px;border:1.5px dashed transparent;font-size:13px}
 :focus-visible{outline:2px solid var(--move);outline-offset:2px}
@@ -274,7 +278,7 @@ nav.tab button[aria-current=page]{color:var(--ink);font-weight:600}
 <div id="toast" role="status" aria-live="polite"></div>
 <script>
 {
-const VER='2026-12-22.72';
+const VER='2026-12-22.73';
 const SB='https://zvmfuvwtuxeytnjqxzmi.supabase.co';
 const KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inp2bWZ1dnd0dXhleXRuanF4em1pIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTcyMDMyNDcsImV4cCI6MjExMjc3OTI0N30.hLEiijk3CeG4MKlaUC9o2bEUFUyI7m--AquZrVkc2MY';
 const ERR={ROWS:'저장할 항목이 없어요',TITLE:'내용을 적어 주세요',NOT_FOUND:'이미 지워졌거나 찾을 수 없어요',BAD_TABLE:'잘못된 요청이에요'};
@@ -648,7 +652,7 @@ async function ensureSub(){
   return sub;
 }
 function ntfApply(r){const n=st.ntf;n.time=r.time||n.time;n.rtime=r.res_time||n.rtime;n.on=!!r.on;n.ron=!!r.res_on}
-function signOutLocal(){st.auth='login';st.aerr='';st.token=null;sess.set('haru_t',null);st.data=null;st.range=null;st.view='login';st.sheet=null}
+function signOutLocal(){st.auth='login';st.aerr='';st.token=null;sess.set('haru_t',null);st.data=null;st.range=null;st.monthData=null;st.statM=null;st.view='login';st.sheet=null}
 
 /* ---------- 데이터 계산 ---------- */
 const D=()=>st.data||{plans:[],skips:[],logs:[],events:[],days:[],periods:[]};
@@ -707,9 +711,9 @@ function repKind(days){const k=[...days].sort().join(',');return days.length===1
 function repLabel(p,long){if(!p.repeat_weekly)return '';const d=repDays(p),k=repKind(d);
   if(k==='weekly')return long?`매주 ${DOW[d[0]]}요일`:'매주';if(k==='weekdays')return '평일';if(k==='weekend')return '주말';if(d.length===7)return '매일';
   return [1,2,3,4,5,6,0].filter(x=>d.includes(x)).map(x=>DOW[x]).join('·')}
-function occ(d){
-  const sk=new Set(D().skips.filter(k=>(k.kind||'skip')==='skip').map(k=>k.plan_id+'|'+k.date));
-  return D().plans.filter(p=>p.repeat_weekly?(p.date<=d&&(!p.until||d<=p.until)&&repDays(p).includes(dow(d))&&!sk.has(p.id+'|'+d)):p.date===d).sort(byTime);
+function occ(d,data=D()){
+  const sk=new Set(data.skips.filter(k=>(k.kind||'skip')==='skip').map(k=>k.plan_id+'|'+k.date));
+  return data.plans.filter(p=>p.repeat_weekly?(p.date<=d&&(!p.until||d<=p.until)&&repDays(p).includes(dow(d))&&!sk.has(p.id+'|'+d)):p.date===d).sort(byTime);
 }
 const logsOn=d=>D().logs.filter(l=>l.date===d).sort(byTime);
 function rowsOn(d){
@@ -720,7 +724,7 @@ function rowsOn(d){
 }
 const eventsOn=d=>D().events.filter(e=>e.start_date<=d&&e.end_date>=d);
 const plan=id=>D().plans.find(p=>p.id===id);
-const isMissed=(id,d)=>D().skips.some(k=>k.plan_id===id&&k.date===d&&k.kind==='missed');
+const isMissed=(id,d,data=D())=>data.skips.some(k=>k.plan_id===id&&k.date===d&&k.kind==='missed');
 const logById=id=>D().logs.find(l=>l.id===id);
 /* ---------- 계획 판정: 홈·통계·하루 마무리·영상 루틴이 모두 이 기준을 써요 ----------
    none 아직 · missed 미실행 · partial 영상 일부만 · done 완료 · other 계획과 다른 운동
@@ -968,8 +972,7 @@ function vRow(r,d,fut){
     return h+`</div></div>`;
   }
   if(!r.logs.length&&!fut){
-    h+=`<div class="pl pla"><span class="plt"><b>계획</b>${esc(text(p))}${rep}${pk?`<span class="kc">${pk}</span>`:''}</span>${p.routine?rtLinks(p.routine):''}<span class="acts"><button type="button" class="btn xs" data-a="asPlan" data-id="${p.id}" aria-label="${esc(text(p))} 실행">실행</button><button type="button" class="btn xs o" data-a="pmenu" data-id="${p.id}" data-x="1" aria-label="${esc(text(p))} 미실행·수정">미실행·수정</button></span></div>`;
-    if(d<T)h+=`<p class="pmeta"><span class="pmt">아직 실행 기록이 없어요</span></p>`;
+    h+=`<div class="pl pla"><span class="plt">${d<T?'<b class="gapLabel">누락</b>':'<b>계획</b>'}${esc(text(p))}${rep}${pk?`<span class="kc">${pk}</span>`:''}</span>${p.routine?rtLinks(p.routine):''}<span class="acts"><button type="button" class="btn xs" data-a="asPlan" data-id="${p.id}" aria-label="${esc(text(p))} 실행">실행</button><button type="button" class="btn xs o" data-a="pmenu" data-id="${p.id}" data-x="1" aria-label="${esc(text(p))} 미실행·수정">미실행·수정</button></span></div>`;
     return h+`</div></div>`;
   }
   if(!r.logs.length){
@@ -1340,26 +1343,42 @@ function vEve(){
 }
 
 /* ---------- 통계 ---------- */
+// 과거 날짜에 실행 기록과 명시적인 미실행 표시가 모두 없는 계획만 누락으로 표시
+function missingCount(d,data){
+  const logged=new Set(data.logs.filter(l=>l.date===d).map(l=>l.plan_id));
+  return occ(d,data).filter(p=>!logged.has(p.id)&&!isMissed(p.id,d,data)).length;
+}
+function gapDates(days,T,data){
+  const gaps=days.filter(d=>d<T).map(d=>({d,n:missingCount(d,data)})).filter(x=>x.n).reverse();
+  if(!gaps.length)return '';
+  return `<div class="gapDates">${gaps.map(({d,n})=>`<button type="button" data-a="gapDay" data-d="${d}" aria-label="${full(d)} 누락 ${n}건 확인">${md(d)}<b>누락 ${n}</b></button>`).join('')}</div>`;
+}
+// 월 이동 시 최근 7일의 통계 데이터는 유지
+async function statsMonth(m){
+  const first=m+'-01',last=m+'-'+new Date(+m.slice(0,4),+m.slice(5),0).getDate();
+  const data=st.range&&first>=st.range[0]&&last<=st.range[1]?null:await call('haru_load',{p_from:first,p_to:last});
+  st.statM=m;st.monthData=data;
+}
 function vStats(){
   const T=today(),days=[0,1,2,3,4,5,6].map(i=>add(T,i-6));
   const R=days.map(d=>{const ps=occ(d),n=ps.length,dn=ps.filter(p=>pDone(p,d)).length;return {d,n,dn,pct:n?Math.round(dn/n*100):null}});
   const wp=R.filter(r=>r.pct!==null),avg=wp.length?Math.round(sum(wp.map(r=>r.pct))/wp.length):null;
   const inD=days.map(d=>sum(logsOn(d).filter(isMeal).map(l=>l.kcal))).filter(Boolean),plD=days.map(d=>sum(occ(d).filter(isMeal).map(p=>p.kcal))).filter(Boolean);
   const wD=days.filter(d=>logsOn(d).some(isWork)),outD=wD.map(d=>sum(logsOn(d).filter(isWork).map(l=>l.kcal)));
-  const M=st.statM||T.slice(0,7),first=M+'-01',lead=dow(first),dim=new Date(+M.slice(0,4),+M.slice(5,7),0).getDate();
+  const monthly=st.monthData||D(),M=st.statM||T.slice(0,7),first=M+'-01',lead=dow(first),dim=new Date(+M.slice(0,4),+M.slice(5,7),0).getDate();
   const c=cyc(T),rec=new Set(),pre=new Set();
-  D().periods.forEach(p=>{for(let i=0;i<5;i++)rec.add(add(p.start_date,i))});
+  monthly.periods.forEach(p=>{for(let i=0;i<5;i++)rec.add(add(p.start_date,i))});
   if(c&&c.day!==null)for(let i=0;i<5;i++){const x=add(c.next,i);if(!rec.has(x))pre.add(x)}
-  let cells='';for(let i=0;i<Math.ceil((lead+dim)/7)*7;i++){const n=i-lead+1;if(n<1||n>dim){cells+='<span></span>';continue}const d=M+'-'+pad(n),td=d===T,L=logsOn(d),hm=L.some(isMeal),hw=L.some(isWork);
+  let cells='';for(let i=0;i<Math.ceil((lead+dim)/7)*7;i++){const n=i-lead+1;if(n<1||n>dim){cells+='<span></span>';continue}const d=M+'-'+pad(n),td=d===T,L=monthly.logs.filter(l=>l.date===d),hm=L.some(isMeal),hw=L.some(isWork);
     cells+=`<span style="height:36px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px"><span class="n d" style="${td?'background:var(--ink);color:#fff;font-weight:600;':rec.has(d)?'background:var(--roseS);color:var(--roseT);':pre.has(d)?'border-color:var(--roseT);color:var(--roseT);':d>T?'color:var(--mut);':''}">${n}</span><span style="display:flex;gap:3px;height:4px"><span style="width:4px;height:4px;border-radius:50%;background:${hm?'#F2B33D':'transparent'}"></span><span style="width:4px;height:4px;border-radius:50%;background:${hw?'#3446D3':'transparent'}"></span></span></span>`}
   return `<div class="pg"><header><h1>통계</h1><p class="sub">최근 7일, ${md(days[0])}부터 ${md(T)}까지</p></header>
 <section class="card" style="gap:12px"><div class="sb" style="align-items:flex-end"><div><p class="sub">계획 실행률</p><p class="d" style="font-size:36px;font-weight:600;line-height:1.1">${avg===null?'–':avg+'%'}</p></div><p class="note" style="margin-bottom:4px">점선은 계획, 채운 부분은 실행</p></div>
-<div style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px" role="img" aria-label="요일별 계획 실행률 ${R.map(r=>DOW[dow(r.d)]+' '+(r.pct===null?'계획 없음':r.pct+'%')).join(', ')}">${R.map(r=>`<div aria-hidden="true" style="display:flex;flex-direction:column;align-items:center;gap:4px"><span style="font-size:11px;color:var(--mut);height:16px">${r.pct===null?'':r.pct+'%'}</span><span style="width:100%;max-width:30px;height:84px;border:1.5px dashed ${r.n?'#C9C4DA':'transparent'};border-radius:9px;display:flex;flex-direction:column;justify-content:flex-end;padding:2px"><span style="height:${r.pct?Math.round(r.pct*.77):0}px;border-radius:7px;background:var(--ink)"></span></span><span style="font-size:12px;${r.d===T?'font-weight:600':'color:var(--mut)'}">${DOW[dow(r.d)]}</span></div>`).join('')}</div></section>
+<div style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px" role="img" aria-label="요일별 계획 실행률 ${R.map(r=>DOW[dow(r.d)]+' '+(r.pct===null?'계획 없음':r.pct+'%')).join(', ')}">${R.map(r=>`<div aria-hidden="true" style="display:flex;flex-direction:column;align-items:center;gap:4px"><span style="font-size:11px;color:var(--mut);height:16px">${r.pct===null?'':r.pct+'%'}</span><span style="width:100%;max-width:30px;height:84px;border:1.5px dashed ${r.n?'#C9C4DA':'transparent'};border-radius:9px;display:flex;flex-direction:column;justify-content:flex-end;padding:2px"><span style="height:${r.pct?Math.round(r.pct*.77):0}px;border-radius:7px;background:var(--ink)"></span></span><span style="font-size:12px;${r.d===T?'font-weight:600':'color:var(--mut)'}">${DOW[dow(r.d)]}</span></div>`).join('')}</div>${gapDates(days,T,D())}</section>
 <div class="two"><div class="card" style="gap:2px;padding:14px 16px"><p style="font-size:12px;font-weight:600;color:var(--foodT)">하루 평균 섭취</p><p><span class="d" style="font-size:22px;font-weight:600">${inD.length?num(Math.round(sum(inD)/inD.length)):'–'}</span><span class="sub"> kcal</span></p><p class="sub" style="font-size:12px">${plD.length?'계획 '+num(Math.round(sum(plD)/plD.length))+' kcal':'칼로리 계획 없음'}</p></div>
 <div class="card" style="gap:2px;padding:14px 16px"><p style="font-size:12px;font-weight:600;color:var(--move)">운동한 날 평균 소모</p><p><span class="d" style="font-size:22px;font-weight:600">${outD.length?num(Math.round(sum(outD)/outD.length)):'–'}</span><span class="sub"> kcal</span></p><p class="sub" style="font-size:12px">운동한 날 ${wD.length}일</p></div></div>
 <section class="card" style="gap:6px"><div class="sb"><div class="row" style="gap:0"><button type="button" class="ib" data-a="statM" data-n="-1" aria-label="이전 달">${IC.prev}</button><h3>${M.slice(0,4)}년 ${+M.slice(5,7)}월</h3><button type="button" class="ib" data-a="statM" data-n="1" aria-label="다음 달">${IC.next}</button></div></div>
 <div class="row" style="gap:10px;font-size:12px;color:var(--mut);flex-wrap:wrap"><span class="row" style="gap:4px"><span style="width:7px;height:7px;border-radius:50%;background:#F2B33D"></span>식단</span><span class="row" style="gap:4px"><span style="width:7px;height:7px;border-radius:50%;background:#3446D3"></span>운동</span><span class="row" style="gap:4px"><span style="width:12px;height:9px;border-radius:5px;background:var(--roseS)"></span>생리</span><span class="row" style="gap:4px"><span style="width:9px;height:9px;border-radius:50%;border:1.5px dashed var(--roseT)"></span>생리 예정</span></div>
-<div class="cal" style="font-size:12px;color:var(--mut)"><span>일</span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span>토</span></div><div class="cal">${cells}</div></section>${CREDIT}</div>`+tabs();
+<div class="cal" style="font-size:12px;color:var(--mut)"><span>일</span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span>토</span></div><div class="cal">${cells}</div>${gapDates(Array.from({length:dim},(_,i)=>M+'-'+pad(i+1)),T,monthly)}</section>${CREDIT}</div>`+tabs();
 }
 
 /* ---------- 시트 ---------- */
@@ -1414,6 +1433,13 @@ function render(){
   else if(st.view==='stats')h=vStats();
   else{st.view='home';h=vHome()}
   app.innerHTML=h;sheetEl.innerHTML=vSheet();
+  if(st.focusGap&&st.view==='home'){
+    st.focusGap=false;
+    requestAnimationFrame(()=>{
+      const row=app.querySelector('.gapLabel')?.closest('.tl');
+      if(row){row.tabIndex=-1;row.focus({preventScroll:true});row.scrollIntoView({block:'center'})}
+    });
+  }
   if(st.view==='login')credFill();
 }
 /* 하루 마무리: 적던 내용은 화면을 떠나도 남아 있게 */
@@ -1432,7 +1458,7 @@ function setPath(o,p,v){const k=p.split('.');let t=o;for(let i=0;i<k.length-1;i+
 const A={
   tab:async b=>{st.sheet=null;const cur=st.view;
     if(b.v==='home'){if(cur!=='home'&&history.state&&history.state.v&&history.state.v!=='home'){history.back();return}st.view='home';render();window.scrollTo(0,0);return}
-    if(b.v==='stats'){const T=today();st.statM=st.statM||T.slice(0,7);await ensure(add(T,-7),T)}if(b.v==='cycle')await ensure(today(),today());
+    if(b.v==='stats'){const T=today();await ensure(add(T,-7),T);await statsMonth(st.statM||T.slice(0,7))}if(b.v==='cycle')await ensure(today(),today());
     st.view=b.v;try{cur==='home'?history.pushState({v:b.v},''):history.replaceState({v:b.v},'')}catch(e){}render();window.scrollTo(0,0)},
   back:()=>home(),
   authTab:b=>{st.auth=b.v;st.aerr='';render()},
@@ -1534,7 +1560,12 @@ const A={
   eveTomorrow:b=>busy(async()=>{const saved=await eveFlush().catch(()=>'fail');st.sel=b.d;await ensure(monday(b.d),add(monday(b.d),6));st.f=null;go('home');if(saved==='fail')toast('지금은 저장하지 못했어요. 적은 내용은 이 기기에 남겨 뒀어요');else if(saved)toast('오늘 마무리를 저장했어요')}),
   eveAdd:b=>busy(async()=>{if(await eveFlush().catch(()=>'fail')==='fail')toast('지금은 저장하지 못했어요. 적은 내용은 이 기기에 남겨 뒀어요');st.sheet={k:'add',d:b.d};render()}),
   eveSave:()=>busy(async()=>{const f=st.f;await call('haru_save_day',{p_date:f.date,p_feedback:f.fb,p_resolution:f.res});store.set('haru_ed',null);await reload();toast('오늘을 마무리했어요');home()}),
-  statM:b=>{const M=st.statM||today().slice(0,7);const d=new Date(+M.slice(0,4),+M.slice(5,7)-1+(+b.n),1);st.statM=d.getFullYear()+'-'+pad(d.getMonth()+1);return ensure(st.statM+'-01',st.statM+'-28').then(render)},
+  statM:b=>{const M=st.statM||today().slice(0,7);const d=new Date(+M.slice(0,4),+M.slice(5,7)-1+(+b.n),1);return busy(async()=>{await statsMonth(d.getFullYear()+'-'+pad(d.getMonth()+1));render()})},
+  gapDay:async b=>{
+    const start=monday(b.d);
+    await ensure(start,add(start,6));
+    st.sel=b.d;st.focusGap=true;home();
+  },
   perDel:b=>busy(async()=>{await call('haru_delete',{p_table:'periods',p_id:b.id});await reload();render();toast('지웠어요')}),
   cycToggle:()=>{store.set('haru_cyc',store.get('haru_cyc')==='off'?null:'off');render()},
   /* 기록 폼 */
@@ -1697,7 +1728,7 @@ if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(
     if(sv&&store.get('haru_pwsave')!=='0'&&store.get('haru_auto')!=='0'){
       st.view='boot';render();
       try{st.token=sv.t;st.nick=sv.n;sess.set('haru_t',sv.t);await ensure(monday(st.sel),add(monday(st.sel),13));st.view='home';recRestore();render();return}
-      catch(e){st.token=null;sess.set('haru_t',null);st.data=null;st.range=null;st.view='login';st.auth='login';
+      catch(e){st.token=null;sess.set('haru_t',null);st.data=null;st.range=null;st.monthData=null;st.statM=null;st.view='login';st.auth='login';
         if(e.message==='다시 로그인해 주세요'){forgetSaved();st.aerr='자동 로그인 정보가 만료됐어요. 비밀번호를 입력해 주세요'}else st.aerr='자동 로그인을 하지 못했어요. 인터넷 연결을 확인하고 로그인을 눌러 주세요';
         render();return}
     }
