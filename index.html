@@ -298,7 +298,7 @@ nav.tab button[aria-current=page]{color:var(--ink);font-weight:600}
 <div id="toast" role="status" aria-live="polite"></div>
 <script>
 {
-const VER='2026-12-22.75';
+const VER='2026-12-22.76';
 const SB='https://zvmfuvwtuxeytnjqxzmi.supabase.co';
 const KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inp2bWZ1dnd0dXhleXRuanF4em1pIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTcyMDMyNDcsImV4cCI6MjExMjc3OTI0N30.hLEiijk3CeG4MKlaUC9o2bEUFUyI7m--AquZrVkc2MY';
 const ERR={ROWS:'저장할 항목이 없어요',TITLE:'내용을 적어 주세요',NOT_FOUND:'이미 지워졌거나 찾을 수 없어요',BAD_TABLE:'잘못된 요청이에요'};
@@ -976,10 +976,10 @@ function doneBox(l,tail,mk){
 }
 function resCard(d,yd){
   const t=yd&&(yd.resolution||'').trim();if(!t)return '';
-  const lb='오늘의 다짐(어제의 나와 약속 지키기!)',lbh='오늘의 다짐<span style="white-space:nowrap">(어제의 나와 약속 지키기!)</span>';
+  const lb='오늘의 다짐';
   const k=yd.res_kept,canMark=d<=today();
   const btn=canMark?`<div class="rkb${k===true||k===false?' done':''}" role="group" aria-label="다짐을 지켰나요?"><button type="button" data-a="resKept" data-d="${yd.date}" data-v="1" aria-pressed="${k===true}">지켰어요🤗</button><button type="button" class="no" data-a="resKept" data-d="${yd.date}" data-v="0" aria-pressed="${k===false}">못 지켰어요🥲</button></div>`:'';
-  return `<section class="rescard${btn?' hasb':''}" aria-label="${lb}"><div class="rcm"><p class="rl">${IC.flag||''}<span>${lbh}</span></p><p class="rt">${esc(t)}</p></div>${btn}</section>`;
+  return `<section class="rescard${btn?' hasb':''}" aria-label="${lb}"><div class="rcm"><p class="rl">${IC.flag||''}<span>${lb}</span></p><p class="rt">${esc(t)}</p></div>${btn}</section>`;
 }
 function vRow(r,d,fut){
   const x=r.p||r.logs[0],T=today();
