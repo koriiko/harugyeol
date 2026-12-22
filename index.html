@@ -119,6 +119,7 @@ textarea.f{height:96px;padding:12px 14px;resize:vertical;line-height:1.5}
 .qs{display:flex;flex-wrap:wrap;gap:8px}
 .q{min-height:36px;padding:0 12px;border-radius:18px;border:1px solid var(--line);background:#fff;font-size:13px;color:var(--ink)}
 .q{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.qm[aria-pressed=true]{background:var(--foodS);border-color:var(--food);font-weight:600}
 .wgs{display:flex;flex-direction:column;gap:8px}
 .rpw{display:flex;flex-wrap:wrap;gap:6px;margin-top:-6px}
 .rpd{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin-top:-4px}
@@ -298,7 +299,7 @@ nav.tab button[aria-current=page]{color:var(--ink);font-weight:600}
 <div id="toast" role="status" aria-live="polite"></div>
 <script>
 {
-const VER='2026-12-22.76';
+const VER='2026-12-22.77';
 const SB='https://zvmfuvwtuxeytnjqxzmi.supabase.co';
 const KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inp2bWZ1dnd0dXhleXRuanF4em1pIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTcyMDMyNDcsImV4cCI6MjExMjc3OTI0N30.hLEiijk3CeG4MKlaUC9o2bEUFUyI7m--AquZrVkc2MY';
 const ERR={ROWS:'저장할 항목이 없어요',TITLE:'내용을 적어 주세요',NOT_FOUND:'이미 지워졌거나 찾을 수 없어요',BAD_TABLE:'잘못된 요청이에요'};
@@ -533,7 +534,10 @@ function estHTML(){
   const t=(f.cur.title||'').trim();
   if(!t)return `<p class="note" style="margin-top:-6px">양(인분·g·ml)을 함께 적으면 칼로리를 추정해 드려요.</p>`;
   if(!EST.ready())return `<p class="note" style="margin-top:-6px">칼로리 데이터를 불러오는 중…</p>`;
-  const r=EST.estimate(t,f.pick);f.est=r.total;
+  const r=EST.estimate(t,f.pick),hk=favK();
+  // 메뉴 하나만 적어 저장한 적이 있는 항목은 그때 적은 칼로리를 먼저 써요
+  r.items.forEach(it=>{const k=hk.get(String(it.raw).trim().replace(/\s+/g,' '));if(k==null)return;if(it.ok)r.total-=it.kcal;else{r.matched++;if(!it.pending)r.missed--}Object.assign(it,{ok:true,pending:false,kcal:k,food:{n:'지난 기록',m:''},basis:'전에 이 메뉴로 기록한 칼로리예요',note:'',alt:1});r.total+=k});
+  f.est=r.total;
   // 저장된 기록을 고칠 때: 저장된 칼로리가 메뉴로 계산한 값과 같으면 자동 계산으로 이어가요
   if(f.cur.kcalAuto===undefined&&f.cur.kcal!==''&&!r.items.some(i=>i.pending))f.cur.kcalAuto=r.matched&&String(r.total)===String(f.cur.kcal);
   if(r.matched&&(f.cur.kcal===''||f.cur.kcalAuto)){f.cur.kcal=String(r.total);f.cur.kcalAuto=true}
@@ -543,7 +547,7 @@ function estHTML(){
 ${r.items.map(it=>it.ok?`<button type="button" class="ei" data-a="estAlt" data-k="${esc(EST.norm(it.name))}" ${it.alt>1&&it.direct==null?'':'disabled'}><span class="sb" style="width:100%;align-items:flex-start"><span>${esc(it.raw)} → <b>${esc(it.direct!=null?'직접 적은 값':it.food.n.replace(/_/g,' '))}</b>${it.food.m?` <span class="sub">${esc(it.food.m)}</span>`:''}</span><span class="kc">${num(it.kcal)} kcal</span></span><span class="note">${esc(it.basis)}${it.note?', '+esc(it.note):''}${it.alt>1&&it.direct==null?' · 눌러서 다른 항목 보기':''}</span></button>`:`<p class="ei miss"${it.pending?' style="color:var(--mut)"':''}>${esc(it.raw)} → ${esc(it.why)}</p>`).join('')}
 ${r.missed?`<p class="note" style="color:var(--roseT)">못 찾은 ${r.missed}개는 합계에서 빠졌어요. 포장지나 메뉴판의 kcal를 이름 뒤에 '200kcal'처럼 붙이면 그 값으로 더해요.</p>`:''}<p class="note">식약처 음식·원재료성·가공식품 영양성분 데이터로 계산한 추정치예요.</p></div>`;
 }
-function updateEst(){const box=document.getElementById('est');if(!box||!st.f)return;box.innerHTML=estHTML();const k=document.getElementById('kcalIn');if(k&&k.value!==st.f.cur.kcal)k.value=st.f.cur.kcal}
+function updateEst(){const box=document.getElementById('est');if(!box||!st.f)return;box.innerHTML=estHTML();const cu=mItems(st.f.cur.title);document.querySelectorAll('[data-a=fFav][data-m]').forEach(b=>b.setAttribute('aria-pressed',cu.includes(b.dataset.t)));const k=document.getElementById('kcalIn');if(k&&k.value!==st.f.cur.kcal)k.value=st.f.cur.kcal}
 
 /* ---------- 상태 ---------- */
 const st={token:sess.get('haru_t'),nick:store.get('haru_n')||'',view:'boot',sel:today(),data:null,range:null,f:null,auth:'login',aerr:'',sheet:null,statM:null,busy:false};
@@ -785,10 +789,18 @@ function todoFavs(){
   [...D().logs,...D().plans].filter(isTodo).forEach(x=>{const k=(x.title||'').trim();if(!k)return;const o=m.get(k)||{t:k,n:0};o.n++;m.set(k,o)});
   return [...m.values()].sort((a,b)=>b.n-a.n).slice(0,8);
 }
+// 메뉴를 쉼표(,)·+·줄바꿈으로 나눈 항목 (공백 정리, 중복 제거)
+function mItems(t){const s=new Set();String(t||'').split(/[,，、\n+]+/).forEach(x=>{x=x.trim().replace(/\s+/g,' ');if(x)s.add(x)});return [...s]}
+// 메뉴 하나만 적은 지난 기록의 칼로리 (가장 최근 것)
+function favK(){
+  const m=new Map(),k=x=>x.date+' '+(x.time||'');
+  [...D().plans,...D().logs].filter(x=>isMeal(x)&&x.kcal!=null).sort((a,b)=>k(a)<k(b)?-1:k(a)>k(b)?1:0).forEach(x=>{const it=mItems(x.title);if(it.length===1)m.set(it[0],x.kcal)});
+  return m;
+}
 function favs(){
-  const m=new Map();
-  [...D().logs,...D().plans].filter(isMeal).forEach(x=>{const k=x.title;const o=m.get(k)||{t:k,n:0,k:null};o.n++;if(x.kcal!=null)o.k=x.kcal;m.set(k,o)});
-  return [...m.values()].sort((a,b)=>b.n-a.n).slice(0,6);
+  const m=new Map(),hk=favK();
+  [...D().logs,...D().plans].filter(isMeal).forEach(x=>mItems(x.title).forEach(t=>{const o=m.get(t)||{t,n:0};o.n++;m.set(t,o)}));
+  return [...m.values()].sort((a,b)=>b.n-a.n).slice(0,10).map(o=>({t:o.t,k:hk.has(o.t)?hk.get(o.t):null}));
 }
 
 /* ---------- 주기 ---------- */
@@ -1125,7 +1137,7 @@ function fields(f){
   let h=chipsFor(f)+mealHere(f);
   if(meal)h+=`<label class="l">메뉴<input class="f" data-f="cur.title" maxlength="160" value="${esc(c.title)}"></label>
 <div id="est" aria-live="polite">${estHTML()}</div>
-<div class="two"><label class="l">시간<input class="f" type="time" data-f="cur.time" value="${esc(c.time)}" style="padding:0 8px"></label><label class="l">섭취 칼로리 (추정)<input class="f" id="kcalIn" inputmode="numeric" data-f="cur.kcal" data-num="1" placeholder="kcal" value="${esc(c.kcal)}"></label></div>${favs().length?`<div class="col"><span class="sub" style="font-weight:500">자주 먹는 메뉴</span><div class="qs">${favs().map(x=>`<button type="button" class="q" data-a="fFav" data-t="${esc(x.t)}" data-k="${x.k==null?'':x.k}">${esc(x.t)}${x.k!=null?` <span style="color:var(--mut)">${x.k}</span>`:''}</button>`).join('')}</div></div>`:''}`;
+<div class="two"><label class="l">시간<input class="f" type="time" data-f="cur.time" value="${esc(c.time)}" style="padding:0 8px"></label><label class="l">섭취 칼로리 (추정)<input class="f" id="kcalIn" inputmode="numeric" data-f="cur.kcal" data-num="1" placeholder="kcal" value="${esc(c.kcal)}"></label></div>${(()=>{const fv=favs(),cu=mItems(c.title);return fv.length?`<div class="col"><span class="sub" style="font-weight:500">자주 먹는 메뉴 <span style="font-weight:400">· 눌러서 더하거나 빼요</span></span><div class="qs">${fv.map(x=>`<button type="button" class="q qm" data-a="fFav" data-m="1" data-t="${esc(x.t)}" aria-pressed="${cu.includes(x.t)}">${esc(x.t)}${x.k!=null?` <span style="color:var(--mut)">${x.k}</span>`:''}</button>`).join('')}</div></div>`:''})()}`;
   else{
     const gs=c.groups||[];
     if(!gs.length)h+=`<p class="note" style="margin-top:-4px">운동 종류를 누르면 그 아래에 내용·분·칼로리 칸이 생겨요.</p>`;
@@ -1621,7 +1633,9 @@ const A={
     setTimeout(()=>{render();const el=document.querySelector(`[data-f="cur.rows.${c.rows.length-1}.title"]`);if(el)el.focus()},0)}),
   tDel:b=>{const c=st.f.cur;c.rows.splice(+b.i,1);if(!c.rows.length)c.rows.push({title:'',time:''});render()},
   fFav:b=>{if(st.f.cat==='todo'){const rs=st.f.cur.rows;const e=rs.find(r=>!(r.title||'').trim());if(e)e.title=b.t;else rs.push({title:b.t,time:''});render();return}
-    st.f.cur.title=b.t;if(b.k!==''){st.f.cur.kcal=b.k;st.f.cur.kcalAuto=undefined}render()},
+    const c=st.f.cur,it=mItems(c.title),i=it.indexOf(b.t);if(i>=0)it.splice(i,1);else it.push(b.t);
+    const t=it.join(', ');if(t.length>160){toast('메뉴는 160자까지 적을 수 있어요');return}
+    c.title=t;render()},
   estAlt:b=>{const f=st.f;f.pick[b.k]=(f.pick[b.k]||0)+1;updateEst()},
   estUse:()=>{const f=st.f;f.cur.kcal=String(f.est||'');f.cur.kcalAuto=true;updateEst()},
   rtSrc:b=>{const f=st.f;f.src=b.v;if(b.v==='routine'&&!f.rtDay){f.rtDay=(f.rt&&f.rt.day)||rtStatus(RT_PROG).next||1}
