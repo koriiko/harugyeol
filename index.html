@@ -262,6 +262,26 @@ nav.tab button[aria-current=page]{color:var(--ink);font-weight:600}
 .lg{min-height:100vh;min-height:100dvh;background:var(--ink);color:var(--on);display:flex;flex-direction:column}
 .lg form{background:var(--bg);color:var(--ink);border-radius:32px 32px 0 0;padding:28px 24px calc(34px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:14px}
 .err{font-size:13px;font-weight:600;color:var(--roseT)}
+.homePage{gap:10px;padding-top:calc(14px + env(safe-area-inset-top))}
+.homePage .day{height:56px}
+.homePage .rescard{padding:9px 14px}
+.homePage .rkb{gap:4px}
+.homePage .dark{padding:14px;border-radius:22px;gap:7px}
+.energy{display:flex;align-items:center;gap:clamp(10px,3vw,18px)}
+.energyRing{position:relative;flex:none;width:clamp(94px,28vw,126px);aspect-ratio:1}
+.energyRing>svg{width:100%;height:auto}
+.energyValues{flex:1;min-width:0;display:grid;gap:6px}
+.energyValues>div{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;column-gap:4px}
+.energyValues p:last-child{margin-left:auto;text-align:right}
+.energyValues .d{font-size:20px;font-weight:600}
+.energyValues>div:last-child .d{font-size:23px}
+.homePage .emptySchedule{padding:8px 14px}
+@media(max-width:374px){
+ .homePage{padding-inline:12px}
+ .homePage .dark{padding:12px 10px}
+ .energy{gap:8px}
+ .energyValues .d{font-size:18px}
+}
 .gapDates{display:flex;gap:6px;flex-wrap:wrap}
 .gapDates button{min-height:44px;border:0;background:var(--soft);border-radius:12px;font-size:13px;padding:0 12px}
 .gapDates b,.pla .plt b.gapLabel{color:var(--roseT)}
@@ -278,7 +298,7 @@ nav.tab button[aria-current=page]{color:var(--ink);font-weight:600}
 <div id="toast" role="status" aria-live="polite"></div>
 <script>
 {
-const VER='2026-12-22.73';
+const VER='2026-12-22.74';
 const SB='https://zvmfuvwtuxeytnjqxzmi.supabase.co';
 const KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inp2bWZ1dnd0dXhleXRuanF4em1pIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTcyMDMyNDcsImV4cCI6MjExMjc3OTI0N30.hLEiijk3CeG4MKlaUC9o2bEUFUyI7m--AquZrVkc2MY';
 const ERR={ROWS:'저장할 항목이 없어요',TITLE:'내용을 적어 주세요',NOT_FOUND:'이미 지워졌거나 찾을 수 없어요',BAD_TABLE:'잘못된 요청이에요'};
@@ -923,22 +943,22 @@ function vHome(){
   const rA=Math.max(0,+(fut?pK:inK)||0),rB=Math.max(0,+(fut?pOut:outK)||0),pA=rA+rB?Math.round(rA/(rA+rB)*100):0;
   const title=d===T?esc(st.nick)+'님의 오늘':d===add(T,1)?'내일의 계획':d===add(T,-1)?'어제의 기록':fut?'앞으로의 계획':'지난 기록';
   const m=monday(d),yd=D().days.find(x=>x.date===add(d,-1));
-  let h=`<div class="pg">
+  let h=`<div class="pg homePage">
 <header class="sb"><div class="grow"><p class="sub">${full(d)}</p><h1>${title}</h1></div>
 <div class="row" style="gap:6px"><button type="button" class="ib" style="background:#fff" data-a="addMenu" aria-label="새로 추가">${IC.plusL}</button><button type="button" class="ib d" style="background:var(--ink);color:var(--on);font-size:17px;font-weight:600" data-a="acct" aria-label="내 계정">${esc((st.nick||'?').slice(0,1))}</button></div></header>
 <div class="sb" style="margin:-6px 0 -8px"><button type="button" class="ib" data-a="wk" data-n="-7" aria-label="이전 주">${IC.prev}</button><span class="wkw"><button type="button" class="wkl" data-a="pickDate" aria-label="날짜 고르기, 지금 ${pd(m).getMonth()+1}월 ${Math.ceil((pd(m).getDate()+((pd(add(m,-pd(m).getDate()+1)).getDay()+6)%7))/7)}주">${pd(m).getMonth()+1}월 ${Math.ceil((pd(m).getDate()+((pd(add(m,-pd(m).getDate()+1)).getDay()+6)%7))/7)}주<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button><input type="date" id="wkDate" class="wkd" value="${d}" tabindex="-1" aria-hidden="true"></span>${d!==T?`<button type="button" class="pill s" data-a="pick" data-d="${T}">오늘로</button>`:''}<button type="button" class="ib" data-a="wk" data-n="7" aria-label="다음 주">${IC.next}</button></div>
 <nav class="strip" aria-label="날짜 선택">${strip(d,'pick')}</nav>${resCard(d,yd)}
-<section class="dark" aria-label="요약"><div class="row" style="gap:20px">
-<div style="position:relative;width:140px;height:140px;flex:none" role="img" aria-label="섭취 ${num(rA)} kcal, 운동 ${num(rB)} kcal">${ringRatio(rA,rB,140,58)}
-<div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center">${rA+rB?`<span class="d" style="font-size:30px;font-weight:600;line-height:1;white-space:nowrap"><span style="color:#F2B33D">${pA}</span><span style="color:var(--onM);font-size:22px;padding:0 3px">:</span><span style="color:#9AA6FF">${100-pA}</span></span><span style="font-size:12px;color:var(--onM);margin-top:6px">섭취 : 운동</span>`:`${SPROUT}${fut?'':`<span style="font-size:12px;color:var(--onM);margin-top:6px">기록 전</span>`}`}</div></div>
-<div class="col" style="gap:8px">
-<div><p style="font-size:12px;font-weight:600;color:#F2B33D">${fut?'섭취 계획':'섭취 (예상)'}</p><p style="white-space:nowrap"><span class="d" style="font-size:24px;font-weight:600">${num(fut?pK:inK)}</span><span style="font-size:12px;color:var(--onM)">${!fut&&pK?' / '+num(pK):''} kcal</span></p></div>
-<div><p style="font-size:12px;font-weight:600;color:#9AA6FF">${fut?'운동 계획':'운동'}</p><p style="white-space:nowrap"><span class="d" style="font-size:24px;font-weight:600">${(fut?pOut:outK)?'−'+num(fut?pOut:outK):'0'}</span><span style="font-size:12px;color:var(--onM)"> kcal</span></p></div>
-<div style="border-top:1px solid rgba(242,240,245,.2);padding-top:8px"><p style="font-size:12px;font-weight:600;color:var(--on)">${fut?'총 섭취 계획':'총 섭취 (예상)'}</p><p style="white-space:nowrap"><span class="d" style="font-size:28px;font-weight:600">${num((fut?pK:inK)-(fut?pOut:outK))}</span><span style="font-size:12px;color:var(--onM)"> kcal</span></p></div></div></div>
-<p style="font-size:12px;color:var(--onM)">${fut?(rA+rB?'노란 선은 섭취, 파란 선은 운동 계획 칼로리 비율이에요.':'아직 오지 않은 날이라 계획만 세우고 고칠 수 있어요.'):rA+rB?'노란 선은 섭취, 파란 선은 운동 칼로리 비율이에요.':'식단과 운동 칼로리를 기록하면 비율이 그려져요.'}</p></section>`;
+<section class="dark" aria-label="요약"><div class="energy">
+<div class="energyRing" role="img" aria-label="섭취 ${num(rA)} kcal, 운동 ${num(rB)} kcal">${ringRatio(rA,rB,140,58)}
+<div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center">${rA+rB?`<span class="d" style="font-size:clamp(18px,5.6vw,26px);font-weight:600;line-height:1;white-space:nowrap"><span style="color:#F2B33D">${pA}</span><span style="color:var(--onM);font-size:16px;padding:0 3px">:</span><span style="color:#9AA6FF">${100-pA}</span></span><span style="font-size:12px;color:var(--onM);margin-top:2px">섭취 : 운동</span>`:`${SPROUT}${fut?'':`<span style="font-size:12px;color:var(--onM);margin-top:2px">기록 전</span>`}`}</div></div>
+<div class="energyValues">
+<div><p style="font-size:12px;font-weight:600;color:#F2B33D">${fut?'섭취 계획':'섭취 (예상)'}</p><p><span class="d">${num(fut?pK:inK)}</span><span style="font-size:12px;color:var(--onM)">${!fut&&pK?' / '+num(pK):''} kcal</span></p></div>
+<div><p style="font-size:12px;font-weight:600;color:#9AA6FF">${fut?'운동 계획':'운동'}</p><p><span class="d">${(fut?pOut:outK)?'−'+num(fut?pOut:outK):'0'}</span><span style="font-size:12px;color:var(--onM)"> kcal</span></p></div>
+<div style="border-top:1px solid rgba(242,240,245,.2);padding-top:5px"><p style="font-size:12px;font-weight:600;color:var(--on)">${fut?'총 섭취 계획':'총 섭취 (예상)'}</p><p><span class="d">${num((fut?pK:inK)-(fut?pOut:outK))}</span><span style="font-size:12px;color:var(--onM)"> kcal</span></p></div></div></div>
+${rA+rB?'':`<p style="font-size:12px;color:var(--onM)">${fut?'아직 오지 않은 날이라 계획만 세우고 고칠 수 있어요.':'식단과 운동 칼로리를 기록하면 비율이 그려져요.'}</p>`}</section>`;
   if(store.get('haru_cyc')!=='off')h+=vCycCard(d);
   h+=vEvents(d);
-  h+=`<section class="col" style="gap:14px;margin-top:6px"><div class="sb"><h2>계획과 실행</h2><button type="button" class="pill" data-a="addMenu">${IC.plus}추가</button></div>`;
+  h+=`<section class="col" style="gap:10px;margin-top:2px"><div class="sb"><h2>계획과 실행</h2><button type="button" class="pill" data-a="addMenu">${IC.plus}추가</button></div>`;
   if(!rows.length)h+=`<div class="card" style="align-items:flex-start"><p style="font-size:14px">${fut?'이날 세운 계획이 아직 없어요.':'아직 계획도 기록도 없어요.'}</p><div class="two" style="width:100%"><button type="button" class="btn sm o" data-a="newRec" data-c="meal" data-m="plan">식단 계획</button><button type="button" class="btn sm o" data-a="newRec" data-c="workout" data-m="plan">운동 계획</button></div>${fut?'':`<button type="button" class="lnk" data-a="addMenu">계획 없이 바로 기록하기</button>`}</div>`;
   // 식단·운동·할 일 묶음별로 (종류 이름은 묶음 제목에 한 번만)
   [['meal','식단'],['workout','운동'],['todo','할 일']].forEach(([c,nm])=>{const rs=rows.filter(r=>(r.p||r.logs[0]).category===c);if(!rs.length)return;
@@ -1003,8 +1023,7 @@ function evWhen(e,d){
 }
 function vEvents(d){
   const on=eventsOn(d),T=today();
-  let h=`<section class="card" aria-label="일정"><div class="sb"><h3>${d===T?'오늘 일정':'이날 일정'}</h3><button type="button" class="pill s" data-a="newEv">${IC.plus}일정 추가</button></div>`;
-  if(!on.length)h+=`<p class="sub">${d===T?'오늘':'이날'}은 일정이 없어요.</p>`;
+  let h=`<section class="card${on.length?'':' emptySchedule'}" aria-label="일정"><div class="sb"><h3>${d===T?'오늘 일정':'이날 일정'}${on.length?'':' <span class="sub">없음</span>'}</h3><button type="button" class="pill s" data-a="newEv">${IC.plus}일정 추가</button></div>`;
   on.forEach(e=>{h+=`<button type="button" class="row" data-a="evEdit" data-id="${e.id}" style="border:0;background:none;padding:0;text-align:left;width:100%;min-height:44px"><span class="evi">${IC.cal}</span><span class="grow"><span style="display:block;font-size:15px;font-weight:600">${esc(e.title)}</span><span class="sub" style="display:block">${esc(evWhen(e))}</span></span>${e.kind?`<span class="tag" style="background:var(--bg);font-size:12px">${esc(e.kind)}</span>`:''}</button>`});
   return h+`</section>`;
 }
@@ -1013,7 +1032,7 @@ function vCycCard(d){
   if(!c)return `<button type="button" class="card" data-a="tab" data-v="cycle" style="border:0;text-align:left;flex-direction:row;align-items:center;background:var(--roseS)"><span class="grow" style="font-size:14px">생리 시작일을 넣으면 예정일과 그 시기 몸 상태를 알려 드려요</span>${IC.chev}</button>`;
   if(c.day===null)return '';
   const big=c.phase==='period'?c.day+'일째':c.left===0?'D-day':'D-'+c.left;
-  return `<button type="button" data-a="tab" data-v="cycle" style="display:flex;align-items:center;gap:16px;background:var(--roseS);border-radius:22px;padding:16px 16px 16px 18px;border:0;text-align:left;width:100%"><span class="d" style="font-size:30px;font-weight:600;color:var(--roseT);line-height:1;white-space:nowrap">${big}</span><span class="grow col" style="gap:2px"><span style="font-size:14px;font-weight:600">${c.phase==='period'?'생리 중':md(c.next)+' 생리 예정'}</span><span style="font-size:13px;color:var(--mut)">${dailyLine(c,d)}</span></span>${IC.chev}</button>`;
+  return `<button type="button" data-a="tab" data-v="cycle" style="display:flex;align-items:center;gap:10px;background:var(--roseS);border-radius:18px;padding:11px 14px;border:0;text-align:left;width:100%"><span class="d" style="font-size:30px;font-weight:600;color:var(--roseT);line-height:1;white-space:nowrap">${big}</span><span class="grow col" style="gap:2px"><span style="font-size:14px;font-weight:600">${c.phase==='period'?'생리 중':md(c.next)+' 생리 예정'}</span><span style="font-size:13px;color:var(--mut);text-wrap:pretty;word-break:keep-all;overflow-wrap:anywhere">${dailyLine(c,d)}</span></span>${IC.chev}</button>`;
 }
 
 /* ---------- 식단·운동 기록 ---------- */
@@ -1361,7 +1380,12 @@ async function statsMonth(m){
 }
 function vStats(){
   const T=today(),days=[0,1,2,3,4,5,6].map(i=>add(T,i-6));
-  const R=days.map(d=>{const ps=occ(d),n=ps.length,dn=ps.filter(p=>pDone(p,d)).length;return {d,n,dn,pct:n?Math.round(dn/n*100):null}});
+  const R=days.map(d=>{
+    const states=occ(d).map(p=>pstate(p,d).s);
+    const n=states.filter(state=>state!=='none').length;
+    const dn=states.filter(state=>state==='done').length;
+    return {d,n,dn,planned:states.length,pct:n?Math.round(dn/n*100):null};
+  });
   const wp=R.filter(r=>r.pct!==null),avg=wp.length?Math.round(sum(wp.map(r=>r.pct))/wp.length):null;
   const inD=days.map(d=>sum(logsOn(d).filter(isMeal).map(l=>l.kcal))).filter(Boolean),plD=days.map(d=>sum(occ(d).filter(isMeal).map(p=>p.kcal))).filter(Boolean);
   const wD=days.filter(d=>logsOn(d).some(isWork)),outD=wD.map(d=>sum(logsOn(d).filter(isWork).map(l=>l.kcal)));
@@ -1372,8 +1396,8 @@ function vStats(){
   let cells='';for(let i=0;i<Math.ceil((lead+dim)/7)*7;i++){const n=i-lead+1;if(n<1||n>dim){cells+='<span></span>';continue}const d=M+'-'+pad(n),td=d===T,L=monthly.logs.filter(l=>l.date===d),hm=L.some(isMeal),hw=L.some(isWork);
     cells+=`<span style="height:36px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px"><span class="n d" style="${td?'background:var(--ink);color:#fff;font-weight:600;':rec.has(d)?'background:var(--roseS);color:var(--roseT);':pre.has(d)?'border-color:var(--roseT);color:var(--roseT);':d>T?'color:var(--mut);':''}">${n}</span><span style="display:flex;gap:3px;height:4px"><span style="width:4px;height:4px;border-radius:50%;background:${hm?'#F2B33D':'transparent'}"></span><span style="width:4px;height:4px;border-radius:50%;background:${hw?'#3446D3':'transparent'}"></span></span></span>`}
   return `<div class="pg"><header><h1>통계</h1><p class="sub">최근 7일, ${md(days[0])}부터 ${md(T)}까지</p></header>
-<section class="card" style="gap:12px"><div class="sb" style="align-items:flex-end"><div><p class="sub">계획 실행률</p><p class="d" style="font-size:36px;font-weight:600;line-height:1.1">${avg===null?'–':avg+'%'}</p></div><p class="note" style="margin-bottom:4px">점선은 계획, 채운 부분은 실행</p></div>
-<div style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px" role="img" aria-label="요일별 계획 실행률 ${R.map(r=>DOW[dow(r.d)]+' '+(r.pct===null?'계획 없음':r.pct+'%')).join(', ')}">${R.map(r=>`<div aria-hidden="true" style="display:flex;flex-direction:column;align-items:center;gap:4px"><span style="font-size:11px;color:var(--mut);height:16px">${r.pct===null?'':r.pct+'%'}</span><span style="width:100%;max-width:30px;height:84px;border:1.5px dashed ${r.n?'#C9C4DA':'transparent'};border-radius:9px;display:flex;flex-direction:column;justify-content:flex-end;padding:2px"><span style="height:${r.pct?Math.round(r.pct*.77):0}px;border-radius:7px;background:var(--ink)"></span></span><span style="font-size:12px;${r.d===T?'font-weight:600':'color:var(--mut)'}">${DOW[dow(r.d)]}</span></div>`).join('')}</div>${gapDates(days,T,D())}</section>
+<section class="card" style="gap:12px"><div class="sb" style="align-items:flex-end"><div><p class="sub">계획 실행률</p><p class="d" style="font-size:36px;font-weight:600;line-height:1.1">${avg===null?'–':avg+'%'}</p></div><p class="note" style="margin-bottom:4px">기록한 계획 기준 · 미실행 포함</p></div>
+<div style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px" role="img" aria-label="요일별 계획 실행률 ${R.map(r=>DOW[dow(r.d)]+' '+(r.pct===null?(r.planned?'기록 없음':'계획 없음'):r.pct+'%')).join(', ')}">${R.map(r=>`<div aria-hidden="true" style="display:flex;flex-direction:column;align-items:center;gap:4px"><span style="font-size:11px;color:var(--mut);height:16px">${r.pct===null?(r.planned?'–':''):r.pct+'%'}</span><span style="width:100%;max-width:30px;height:84px;border:1.5px dashed ${r.n?'#C9C4DA':'transparent'};border-radius:9px;display:flex;flex-direction:column;justify-content:flex-end;padding:2px"><span style="height:${r.pct?Math.round(r.pct*.77):0}px;border-radius:7px;background:var(--ink)"></span></span><span style="font-size:12px;${r.d===T?'font-weight:600':'color:var(--mut)'}">${DOW[dow(r.d)]}</span></div>`).join('')}</div>${gapDates(days,T,D())}</section>
 <div class="two"><div class="card" style="gap:2px;padding:14px 16px"><p style="font-size:12px;font-weight:600;color:var(--foodT)">하루 평균 섭취</p><p><span class="d" style="font-size:22px;font-weight:600">${inD.length?num(Math.round(sum(inD)/inD.length)):'–'}</span><span class="sub"> kcal</span></p><p class="sub" style="font-size:12px">${plD.length?'계획 '+num(Math.round(sum(plD)/plD.length))+' kcal':'칼로리 계획 없음'}</p></div>
 <div class="card" style="gap:2px;padding:14px 16px"><p style="font-size:12px;font-weight:600;color:var(--move)">운동한 날 평균 소모</p><p><span class="d" style="font-size:22px;font-weight:600">${outD.length?num(Math.round(sum(outD)/outD.length)):'–'}</span><span class="sub"> kcal</span></p><p class="sub" style="font-size:12px">운동한 날 ${wD.length}일</p></div></div>
 <section class="card" style="gap:6px"><div class="sb"><div class="row" style="gap:0"><button type="button" class="ib" data-a="statM" data-n="-1" aria-label="이전 달">${IC.prev}</button><h3>${M.slice(0,4)}년 ${+M.slice(5,7)}월</h3><button type="button" class="ib" data-a="statM" data-n="1" aria-label="다음 달">${IC.next}</button></div></div>
