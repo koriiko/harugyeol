@@ -298,7 +298,7 @@ nav.tab button[aria-current=page]{color:var(--ink);font-weight:600}
 <div id="toast" role="status" aria-live="polite"></div>
 <script>
 {
-const VER='2026-12-22.74';
+const VER='2026-12-22.75';
 const SB='https://zvmfuvwtuxeytnjqxzmi.supabase.co';
 const KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inp2bWZ1dnd0dXhleXRuanF4em1pIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTcyMDMyNDcsImV4cCI6MjExMjc3OTI0N30.hLEiijk3CeG4MKlaUC9o2bEUFUyI7m--AquZrVkc2MY';
 const ERR={ROWS:'저장할 항목이 없어요',TITLE:'내용을 적어 주세요',NOT_FOUND:'이미 지워졌거나 찾을 수 없어요',BAD_TABLE:'잘못된 요청이에요'};
@@ -954,7 +954,7 @@ function vHome(){
 <div class="energyValues">
 <div><p style="font-size:12px;font-weight:600;color:#F2B33D">${fut?'섭취 계획':'섭취 (예상)'}</p><p><span class="d">${num(fut?pK:inK)}</span><span style="font-size:12px;color:var(--onM)">${!fut&&pK?' / '+num(pK):''} kcal</span></p></div>
 <div><p style="font-size:12px;font-weight:600;color:#9AA6FF">${fut?'운동 계획':'운동'}</p><p><span class="d">${(fut?pOut:outK)?'−'+num(fut?pOut:outK):'0'}</span><span style="font-size:12px;color:var(--onM)"> kcal</span></p></div>
-<div style="border-top:1px solid rgba(242,240,245,.2);padding-top:5px"><p style="font-size:12px;font-weight:600;color:var(--on)">${fut?'총 섭취 계획':'총 섭취 (예상)'}</p><p><span class="d">${num((fut?pK:inK)-(fut?pOut:outK))}</span><span style="font-size:12px;color:var(--onM)"> kcal</span></p></div></div></div>
+<div style="border-top:1px solid rgba(242,240,245,.2);padding-top:5px"><p style="font-size:12px;font-weight:600;color:var(--on)">${fut?'순섭취 계획':'순섭취(예상)'}</p><p><span class="d">${num((fut?pK:inK)-(fut?pOut:outK))}</span><span style="font-size:12px;color:var(--onM)"> kcal</span></p></div></div></div>
 ${rA+rB?'':`<p style="font-size:12px;color:var(--onM)">${fut?'아직 오지 않은 날이라 계획만 세우고 고칠 수 있어요.':'식단과 운동 칼로리를 기록하면 비율이 그려져요.'}</p>`}</section>`;
   if(store.get('haru_cyc')!=='off')h+=vCycCard(d);
   h+=vEvents(d);
