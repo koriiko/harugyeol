@@ -8,7 +8,7 @@ self.addEventListener('push', (e) => {
   e.waitUntil(self.registration.showNotification(d.title || '하루결', {
     body: d.body || '오늘 하루결이 궁금해요',
     icon: 'icon-192.png',
-    badge: 'icon-192.png',
+    badge: 'badge-96.png', // 상태표시줄 아이콘: 배경 없는 한 가지 색 그림이어야 모양이 보여요
     tag: d.tag || 'haru-daily',
     data: { url: d.url || './' },
   }));
