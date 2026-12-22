@@ -34,6 +34,11 @@ h1{margin:2px 0 0;font:600 26px/1.3 'Hahmlet',serif;letter-spacing:-.02em}
 h2{margin:0;font:600 19px/1.3 'Hahmlet',serif;letter-spacing:-.02em}
 h3{margin:0;font:600 17px/1.3 'Hahmlet',serif;letter-spacing:-.02em}
 .sub{font-size:13px;color:var(--mut)}
+.wkw{position:relative;display:inline-flex}
+.wkl{display:inline-flex;align-items:center;gap:3px;min-height:40px;padding:0 10px;border:0;border-radius:12px;background:none;font:inherit;font-size:13px;font-weight:600;color:var(--ink);cursor:pointer}
+.wkl:active{background:var(--line)}
+.wkl svg{width:15px;height:15px;color:var(--mut)}
+.wkd{position:absolute;left:50%;bottom:0;width:1px;height:1px;opacity:0;pointer-events:none;border:0;padding:0}
 .row{display:flex;align-items:center;gap:10px}
 .sb{display:flex;justify-content:space-between;align-items:center;gap:10px}
 .grow{flex:1;min-width:0}
@@ -261,7 +266,7 @@ nav.tab button[aria-current=page]{color:var(--ink);font-weight:600}
 <div id="toast" role="status" aria-live="polite"></div>
 <script>
 {
-const VER='2026-12-22.69';
+const VER='2026-12-22.70';
 const SB='https://zvmfuvwtuxeytnjqxzmi.supabase.co';
 const KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inp2bWZ1dnd0dXhleXRuanF4em1pIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTcyMDMyNDcsImV4cCI6MjExMjc3OTI0N30.hLEiijk3CeG4MKlaUC9o2bEUFUyI7m--AquZrVkc2MY';
 const ERR={ROWS:'저장할 항목이 없어요',TITLE:'내용을 적어 주세요',NOT_FOUND:'이미 지워졌거나 찾을 수 없어요',BAD_TABLE:'잘못된 요청이에요'};
@@ -909,7 +914,7 @@ function vHome(){
   let h=`<div class="pg">
 <header class="sb"><div class="grow"><p class="sub">${full(d)}</p><h1>${title}</h1></div>
 <div class="row" style="gap:6px"><button type="button" class="ib" style="background:#fff" data-a="addMenu" aria-label="새로 추가">${IC.plusL}</button><button type="button" class="ib d" style="background:var(--ink);color:var(--on);font-size:17px;font-weight:600" data-a="acct" aria-label="내 계정">${esc((st.nick||'?').slice(0,1))}</button></div></header>
-<div class="sb" style="margin:-6px 0 -8px"><button type="button" class="ib" data-a="wk" data-n="-7" aria-label="이전 주">${IC.prev}</button><span class="sub">${pd(m).getMonth()+1}월 ${Math.ceil((pd(m).getDate()+((pd(add(m,-pd(m).getDate()+1)).getDay()+6)%7))/7)}주</span>${d!==T?`<button type="button" class="pill s" data-a="pick" data-d="${T}">오늘로</button>`:''}<button type="button" class="ib" data-a="wk" data-n="7" aria-label="다음 주">${IC.next}</button></div>
+<div class="sb" style="margin:-6px 0 -8px"><button type="button" class="ib" data-a="wk" data-n="-7" aria-label="이전 주">${IC.prev}</button><span class="wkw"><button type="button" class="wkl" data-a="pickDate" aria-label="날짜 고르기, 지금 ${pd(m).getMonth()+1}월 ${Math.ceil((pd(m).getDate()+((pd(add(m,-pd(m).getDate()+1)).getDay()+6)%7))/7)}주">${pd(m).getMonth()+1}월 ${Math.ceil((pd(m).getDate()+((pd(add(m,-pd(m).getDate()+1)).getDay()+6)%7))/7)}주<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button><input type="date" id="wkDate" class="wkd" value="${d}" tabindex="-1" aria-hidden="true"></span>${d!==T?`<button type="button" class="pill s" data-a="pick" data-d="${T}">오늘로</button>`:''}<button type="button" class="ib" data-a="wk" data-n="7" aria-label="다음 주">${IC.next}</button></div>
 <nav class="strip" aria-label="날짜 선택">${strip(d,'pick')}</nav>${resCard(d,yd)}
 <section class="dark" aria-label="요약"><div class="row" style="gap:20px">
 <div style="position:relative;width:140px;height:140px;flex:none" role="img" aria-label="섭취 ${num(rA)} kcal, 운동 ${num(rB)} kcal">${ringRatio(rA,rB,140,58)}
@@ -1359,6 +1364,7 @@ ${fut?`<p class="note">실행은 그날이 되면 기록할 수 있어요.</p>`:
   if(s.k==='rep'){const f=st.f,rk=f.rep||'none',RO=[['weekdays','평일 (월~금)'],['weekend','주말 (토·일)'],['daily','매일'],['custom','요일 선택']];
     b=`<h3>반복</h3><p class="sub" style="margin-top:-6px;word-break:keep-all">지금 적는 계획에만 적용돼요. 고른 것을 다시 누르면 반복이 꺼져요.</p><div class="two">${RO.map(([v,t],i)=>`<button type="button" class="rpc big" data-a="fRep" data-v="${v}" aria-pressed="${rk===v}">${t}</button>`).join('')}</div>`+
       (rk==='custom'?`<div class="rpd" role="group" aria-label="반복할 요일" style="margin-top:0">${[1,2,3,4,5,6,0].map(x=>`<button type="button" class="rpc" data-a="fRepDay" data-v="${x}" aria-pressed="${(f.repDays||[]).includes(x)}">${DOW[x]}</button>`).join('')}</div>`:'')}
+  if(s.k==='date'){b=`<h3>날짜 고르기</h3><input class="f" type="date" data-s="dt" value="${st.sel}" aria-label="날짜"><button type="button" class="btn" data-a="dateGo">이 날짜로 가기</button>`}
   if(s.k==='rtLoose'){b=`<h3>영상을 체크하지 않았어요</h3><p class="sub" style="word-break:keep-all">영상 루틴에 적은 운동시간·칼로리가 있어요. 어떤 영상을 했는지 체크해야 영상 기록으로 저장돼요. 적은 내용은 그대로 있어요.</p><button type="button" class="btn" data-a="rtLooseBack" style="background:var(--move)">영상 선택으로 돌아가기</button>${s.edit?`<p class="note">이 기록을 없애려면 '실행 취소'를 눌러 주세요.</p>`:`<button type="button" class="btn o" data-a="rtLooseSkip">영상 기록 빼고 저장</button>`}`}
   if(s.k==='link'){b=`<h3>어느 계획을 실행했나요?</h3><p class="sub" style="word-break:keep-all">‘${esc(s.label)}’과(와) 맞는 계획이 여러 개예요.</p><div class="col" style="gap:8px">${s.cands.map(id=>{const p=plan(id);return p?`<button type="button" class="btn o" data-a="linkPick" data-id="${id}">${esc((p.time?p.time+' · ':'')+text(p))}</button>`:''}).join('')}<button type="button" class="btn o" data-a="linkPick" data-id="">계획과 연결하지 않기</button></div>`}
   if(s.k==='move'){b=`<h3>다른 날로 옮기기</h3><div class="inl"><input class="f" type="date" data-s="to" value="${s.to}" aria-label="옮길 날짜"><button type="button" class="btn" data-a="planMove">옮기기</button></div>`}
@@ -1401,6 +1407,8 @@ const A={
     st.view=b.v;try{cur==='home'?history.pushState({v:b.v},''):history.replaceState({v:b.v},'')}catch(e){}render();window.scrollTo(0,0)},
   back:()=>home(),
   authTab:b=>{st.auth=b.v;st.aerr='';render()},
+  pickDate:()=>{const i=document.getElementById('wkDate');if(i){i.value=st.sel;try{if(typeof i.showPicker==='function'){i.showPicker();return}}catch(e){}}st.sheet={k:'date'};render()},
+  dateGo:()=>{const v=(sheetEl.querySelector('[data-s=dt]')||{}).value;if(!/^\d{4}-\d{2}-\d{2}$/.test(v||'')){toast('날짜를 골라 주세요');return}st.sheet=null;return A.pick({d:v})},
   pick:async b=>{st.sel=b.d;await ensure(monday(b.d),add(monday(b.d),6));if(b.home){st.f=null;home();return}render()},
   wk:async b=>{const n=+b.n,w=dow(st.sel);st.sel=n>0&&w===0?add(st.sel,1):n<0&&w===1?add(st.sel,-1):add(st.sel,n);await ensure(monday(st.sel),add(monday(st.sel),6));render()},
   addMenu:b=>{st.sheet={k:'add',d:b.d||st.sel};render()},
@@ -1601,6 +1609,7 @@ document.addEventListener('focusin',ev=>{const t=ev.target;if(t.name==='pass'&&t
 document.addEventListener('focusout',ev=>{const t=ev.target;if(t.name==='pass'&&!t.value&&st.view==='login'&&st.auth==='login'&&savedLogin())t.value=SAVED});
 document.addEventListener('change',async ev=>{const _t=ev.target;if(_t&&_t.form&&_t.name==='auto'&&_t.checked&&_t.form.save)_t.form.save.checked=true;if(_t&&_t.form&&_t.name==='save'&&!_t.checked&&_t.form.auto)_t.form.auto.checked=false;
   const t=ev.target;
+  if(t.id==='wkDate'){if(/^\d{4}-\d{2}-\d{2}$/.test(t.value||'')&&t.value!==st.sel)A.pick({d:t.value});return}
   if((t.dataset.ntf==='time'||t.dataset.ntf==='rtime')&&st.ntf){const k=t.dataset.ntf==='rtime'?'res':'daily';if(!t.value)return;if(k==='res')st.ntf.rtime=t.value;else st.ntf.time=t.value;
     document.querySelectorAll(`[data-ntf=${t.dataset.ntf}]`).forEach(x=>{if(x!==t)x.value=t.value});
     if(k==='res'?st.ntf.ron:st.ntf.on){try{const r=await call('haru_push_set',{p_kind:k,p_on:null,p_time:t.value,p_sub:null});ntfApply(r);toast(k==='res'?`다짐 알림을 ${r.res_time}으로 바꿨어요`:`알림 시각을 ${r.time}으로 바꿨어요`)}catch(e){toast('시각을 바꾸지 못했어요')}}return}
