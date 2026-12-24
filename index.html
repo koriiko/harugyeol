@@ -299,7 +299,7 @@ nav.tab button[aria-current=page]{color:var(--ink);font-weight:600}
 <div id="toast" role="status" aria-live="polite"></div>
 <script>
 {
-const VER='2026-12-22.77';
+const VER='2026-12-24.78';
 const SB='https://zvmfuvwtuxeytnjqxzmi.supabase.co';
 const KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inp2bWZ1dnd0dXhleXRuanF4em1pIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTcyMDMyNDcsImV4cCI6MjExMjc3OTI0N30.hLEiijk3CeG4MKlaUC9o2bEUFUyI7m--AquZrVkc2MY';
 const ERR={ROWS:'저장할 항목이 없어요',TITLE:'내용을 적어 주세요',NOT_FOUND:'이미 지워졌거나 찾을 수 없어요',BAD_TABLE:'잘못된 요청이에요'};
@@ -797,10 +797,15 @@ function favK(){
   [...D().plans,...D().logs].filter(x=>isMeal(x)&&x.kcal!=null).sort((a,b)=>k(a)<k(b)?-1:k(a)>k(b)?1:0).forEach(x=>{const it=mItems(x.title);if(it.length===1)m.set(it[0],x.kcal)});
   return m;
 }
-function favs(){
-  const m=new Map(),hk=favK();
-  [...D().logs,...D().plans].filter(isMeal).forEach(x=>mItems(x.title).forEach(t=>{const o=m.get(t)||{t,n:0};o.n++;m.set(t,o)}));
-  return [...m.values()].sort((a,b)=>b.n-a.n).slice(0,10).map(o=>({t:o.t,k:hk.has(o.t)?hk.get(o.t):null}));
+// 자주 먹는 메뉴: 많이 먹은 순(같으면 최근 순) 10개 + 최근 7일 안에 먹은 메뉴 최대 5개. all이면 전부
+function favs(all){
+  const m=new Map(),hk=favK(),k=x=>x.date+' '+(x.time||''),wk=add(today(),-7);
+  const put=(x,ate)=>mItems(x.title).forEach(t=>{const o=m.get(t)||{t,n:0,last:'',ate:''};o.n++;const v=k(x);if(v>o.last)o.last=v;if(ate&&v>o.ate)o.ate=v;m.set(t,o)});
+  D().logs.filter(isMeal).forEach(x=>put(x,true));D().plans.filter(isMeal).forEach(x=>put(x,false));
+  const cmp=(a,b)=>b.n-a.n||(a.last<b.last?1:a.last>b.last?-1:0),L=[...m.values()].sort(cmp);
+  let d=L.slice(0,10);const rec=L.filter(o=>!d.includes(o)&&o.ate&&o.ate.slice(0,10)>=wk).sort((a,b)=>a.ate<b.ate?1:-1).slice(0,5);
+  d=[...d,...rec].sort(cmp);const pick=all?L:d;
+  return {list:pick.map(o=>({t:o.t,k:hk.has(o.t)?hk.get(o.t):null})),more:L.length-pick.length,fold:!!all&&L.length>d.length};
 }
 
 /* ---------- 주기 ---------- */
@@ -1137,7 +1142,7 @@ function fields(f){
   let h=chipsFor(f)+mealHere(f);
   if(meal)h+=`<label class="l">메뉴<input class="f" data-f="cur.title" maxlength="160" value="${esc(c.title)}"></label>
 <div id="est" aria-live="polite">${estHTML()}</div>
-<div class="two"><label class="l">시간<input class="f" type="time" data-f="cur.time" value="${esc(c.time)}" style="padding:0 8px"></label><label class="l">섭취 칼로리 (추정)<input class="f" id="kcalIn" inputmode="numeric" data-f="cur.kcal" data-num="1" placeholder="kcal" value="${esc(c.kcal)}"></label></div>${(()=>{const fv=favs(),cu=mItems(c.title);return fv.length?`<div class="col"><span class="sub" style="font-weight:500">자주 먹는 메뉴 <span style="font-weight:400">· 눌러서 더하거나 빼요</span></span><div class="qs">${fv.map(x=>`<button type="button" class="q qm" data-a="fFav" data-m="1" data-t="${esc(x.t)}" aria-pressed="${cu.includes(x.t)}">${esc(x.t)}${x.k!=null?` <span style="color:var(--mut)">${x.k}</span>`:''}</button>`).join('')}</div></div>`:''})()}`;
+<div class="two"><label class="l">시간<input class="f" type="time" data-f="cur.time" value="${esc(c.time)}" style="padding:0 8px"></label><label class="l">섭취 칼로리 (추정)<input class="f" id="kcalIn" inputmode="numeric" data-f="cur.kcal" data-num="1" placeholder="kcal" value="${esc(c.kcal)}"></label></div>${(()=>{const F=favs(f.favAll),fv=F.list,cu=mItems(c.title);return fv.length?`<div class="col"><span class="sub" style="font-weight:500">자주 먹는 메뉴 <span style="font-weight:400">· 눌러서 더하거나 빼요</span></span><div class="qs">${fv.map(x=>`<button type="button" class="q qm" data-a="fFav" data-m="1" data-t="${esc(x.t)}" aria-pressed="${cu.includes(x.t)}">${esc(x.t)}${x.k!=null?` <span style="color:var(--mut)">${x.k}</span>`:''}</button>`).join('')}${F.more>0?`<button type="button" class="q" data-a="favMore" aria-expanded="false">더 보기 ${F.more}</button>`:F.fold?`<button type="button" class="q" data-a="favMore" aria-expanded="true">접기</button>`:''}</div></div>`:''})()}`;
   else{
     const gs=c.groups||[];
     if(!gs.length)h+=`<p class="note" style="margin-top:-4px">운동 종류를 누르면 그 아래에 내용·분·칼로리 칸이 생겨요.</p>`;
@@ -1632,6 +1637,7 @@ const A={
     }else if(!plain)c.rows.push({title:'',time:dt});
     setTimeout(()=>{render();const el=document.querySelector(`[data-f="cur.rows.${c.rows.length-1}.title"]`);if(el)el.focus()},0)}),
   tDel:b=>{const c=st.f.cur;c.rows.splice(+b.i,1);if(!c.rows.length)c.rows.push({title:'',time:''});render()},
+  favMore:()=>{st.f.favAll=!st.f.favAll;render()},
   fFav:b=>{if(st.f.cat==='todo'){const rs=st.f.cur.rows;const e=rs.find(r=>!(r.title||'').trim());if(e)e.title=b.t;else rs.push({title:b.t,time:''});render();return}
     const c=st.f.cur,it=mItems(c.title),i=it.indexOf(b.t);if(i>=0)it.splice(i,1);else it.push(b.t);
     const t=it.join(', ');if(t.length>160){toast('메뉴는 160자까지 적을 수 있어요');return}
